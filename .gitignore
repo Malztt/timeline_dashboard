@@ -1,0 +1,12 @@
+node_modules/
+.next/
+out/
+.env
+.env.local
+.env.*.local
+data/timeline.db
+data/timeline.db-shm
+data/timeline.db-wal
+.DS_Store
+*.log
+*.tsbuildinfo

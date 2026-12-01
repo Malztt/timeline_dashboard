@@ -1,0 +1,303 @@
+'use client';
+
+import React from 'react';
+import { useDraggable } from '@dnd-kit/core';
+import { useSortable } from '@dnd-kit/sortable';
+import { CSS } from '@dnd-kit/utilities';
+import {
+  ChevronLeft,
+  ChevronRight,
+  Copy,
+  CopyPlus,
+  GripVertical,
+  Pencil,
+  Trash2,
+} from 'lucide-react';
+import type { TimelineItem } from '@/types/timeline';
+import { getCardVisualStyle } from './ui-utils';
+
+interface EventCardContentProps {
+  item: TimelineItem;
+  compact: boolean;
+  readOnly?: boolean;
+  floating?: boolean;
+  isOverlay?: boolean;
+  isDragging?: boolean;
+  dragHandleProps?: React.HTMLAttributes<HTMLSpanElement>;
+  onClick?: () => void;
+  onResizeSpan?: (item: TimelineItem, nextEndMonth: number) => void;
+  onDuplicate?: (item: TimelineItem) => void;
+  onCopy?: (item: TimelineItem) => void;
+  onDelete?: (item: TimelineItem) => void;
+}
+
+export function EventCardContent({
+  item,
+  compact,
+  readOnly = false,
+  floating = false,
+  isOverlay = false,
+  isDragging = false,
+  dragHandleProps,
+  onClick,
+  onResizeSpan,
+  onDuplicate,
+  onCopy,
+  onDelete,
+}: EventCardContentProps) {
+  const style = getCardVisualStyle(item);
+  const isMultiMonth = item.endMonth > item.startMonth;
+  const canShrink = isMultiMonth;
+  const canExpand = item.endMonth < 12;
+  const borderColor = isMultiMonth
+    ? item.type === 'meeting'
+      ? '#9A3412'
+      : '#1E293B'
+    : style.border;
+
+  return (
+    <div
+      onClick={readOnly ? undefined : onClick}
+      className={`group/card relative select-none transition-shadow ${
+        floating ? 'rounded-[4px] shadow-md' : 'rounded-[3px]'
+      } ${
+        compact ? 'px-1 py-[1px] leading-[1.12]' : 'px-1.5 py-1 leading-[1.25]'
+      } ${
+        isOverlay
+          ? 'shadow-xl ring-2 ring-sky-500 scale-[1.02] cursor-grabbing'
+          : isDragging
+            ? 'opacity-35'
+            : readOnly
+              ? ''
+              : 'cursor-pointer hover:ring-1 hover:ring-sky-500/80 hover:shadow-md'
+      }`}
+      style={{
+        backgroundColor: style.bg,
+        borderColor,
+        color: style.text,
+        borderWidth: isMultiMonth ? '2px' : '1px',
+        borderStyle: 'solid',
+      }}
+    >
+      {/* Hover Quick Actions (Edit Mode only, never printed) */}
+      {!readOnly && !isOverlay && (
+        <div
+          className="no-print print:hidden absolute -top-2.5 right-0.5 z-20 hidden group-hover/card:flex items-center gap-0.5 rounded bg-slate-900/90 px-1 py-0.5 text-white shadow-md"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <span
+            {...dragHandleProps}
+            title="ลากเพื่อย้าย"
+            className="cursor-grab active:cursor-grabbing p-0.5 hover:text-sky-300"
+          >
+            <GripVertical className="w-2.5 h-2.5" />
+          </span>
+          {onResizeSpan && (
+            <>
+              <button
+                type="button"
+                disabled={!canShrink}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  if (canShrink) onResizeSpan(item, item.endMonth - 1);
+                }}
+                title="ลดช่วงเดือน (-1)"
+                className="p-0.5 hover:text-sky-300 disabled:opacity-30 disabled:cursor-not-allowed"
+              >
+                <ChevronLeft className="w-2.5 h-2.5" />
+              </button>
+              <button
+                type="button"
+                disabled={!canExpand}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  if (canExpand) onResizeSpan(item, item.endMonth + 1);
+                }}
+                title="ขยายช่วงเดือน (+1)"
+                className="p-0.5 hover:text-sky-300 disabled:opacity-30 disabled:cursor-not-allowed"
+              >
+                <ChevronRight className="w-2.5 h-2.5" />
+              </button>
+            </>
+          )}
+          {onDuplicate && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onDuplicate(item);
+              }}
+              title="ทำซ้ำกล่องนี้"
+              aria-label="ทำซ้ำกล่องนี้"
+              className="p-0.5 hover:text-emerald-300"
+            >
+              <CopyPlus className="w-2.5 h-2.5" />
+            </button>
+          )}
+          {onCopy && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onCopy(item);
+              }}
+              title="คัดลอกกล่องเพื่อไปวางช่องอื่น"
+              aria-label="คัดลอกกล่อง"
+              className="p-0.5 hover:text-sky-300"
+            >
+              <Copy className="w-2.5 h-2.5" />
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onClick?.();
+            }}
+            title="แก้ไขกิจกรรม"
+            className="p-0.5 hover:text-amber-300"
+          >
+            <Pencil className="w-2.5 h-2.5" />
+          </button>
+          {onDelete && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onDelete(item);
+              }}
+              title="ลบกิจกรรม"
+              className="p-0.5 hover:text-rose-300"
+            >
+              <Trash2 className="w-2.5 h-2.5" />
+            </button>
+          )}
+        </div>
+      )}
+
+      {/* Card Body */}
+      <div className={compact ? 'text-[9px]' : 'text-[10.5px]'}>
+        {item.dateLabel && (
+          <div className="font-bold break-words">{item.dateLabel}</div>
+        )}
+        {item.title && (
+          <div className="whitespace-pre-line break-words font-normal">
+            {item.title}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+interface EventCardProps {
+  item: TimelineItem;
+  compact: boolean;
+  readOnly: boolean;
+  spanning?: boolean;
+  onEdit: (item: TimelineItem) => void;
+  onResizeSpan: (item: TimelineItem, nextEndMonth: number) => void;
+  onDuplicate?: (item: TimelineItem) => void;
+  onCopy?: (item: TimelineItem) => void;
+  onDelete: (item: TimelineItem) => void;
+}
+
+export function SortableEventCard({
+  item,
+  compact,
+  readOnly,
+  onEdit,
+  onResizeSpan,
+  onDuplicate,
+  onCopy,
+  onDelete,
+}: EventCardProps) {
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({
+    id: item.id,
+    disabled: readOnly,
+    data: {
+      type: 'item',
+      item,
+    },
+  });
+
+  const dragStyle: React.CSSProperties = {
+    transform: CSS.Transform.toString(transform),
+    transition,
+  };
+
+  return (
+    <div
+      ref={setNodeRef}
+      style={dragStyle}
+      {...(readOnly ? {} : attributes)}
+      {...(readOnly ? {} : listeners)}
+    >
+      <EventCardContent
+        item={item}
+        compact={compact}
+        readOnly={readOnly}
+        isDragging={isDragging}
+        onClick={() => onEdit(item)}
+        onResizeSpan={onResizeSpan}
+        onDuplicate={onDuplicate}
+        onCopy={onCopy}
+        onDelete={onDelete}
+      />
+    </div>
+  );
+}
+
+export function SpanningEventCard({
+  item,
+  compact,
+  readOnly,
+  onEdit,
+  onResizeSpan,
+  onDuplicate,
+  onCopy,
+  onDelete,
+}: EventCardProps) {
+  const { attributes, listeners, setNodeRef, transform, isDragging } =
+    useDraggable({
+      id: item.id,
+      disabled: readOnly,
+      data: {
+        type: 'item',
+        item,
+      },
+    });
+
+  const dragStyle: React.CSSProperties = {
+    transform: CSS.Translate.toString(transform),
+  };
+
+  return (
+    <div
+      ref={setNodeRef}
+      style={dragStyle}
+      {...(readOnly ? {} : attributes)}
+      {...(readOnly ? {} : listeners)}
+    >
+      <EventCardContent
+        item={item}
+        compact={compact}
+        readOnly={readOnly}
+        floating
+        isDragging={isDragging}
+        onClick={() => onEdit(item)}
+        onResizeSpan={onResizeSpan}
+        onDuplicate={onDuplicate}
+        onCopy={onCopy}
+        onDelete={onDelete}
+      />
+    </div>
+  );
+}

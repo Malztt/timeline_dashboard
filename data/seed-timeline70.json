@@ -1,0 +1,1054 @@
+{
+  "board": {
+    "title": "Timeline แผนการสอบคัดเลือก ทอ. ประจำปีงบประมาณ 2570",
+    "leftHeader": "Timeline",
+    "rightHeader": "ข้อมูล ณ",
+    "months": [
+      "ต.ค.69",
+      "พ.ย.69",
+      "ธ.ค.69",
+      "ม.ค.70",
+      "ก.พ.70",
+      "มี.ค.70",
+      "เม.ย.70",
+      "พ.ค.70",
+      "มิ.ย.70",
+      "ก.ค.70",
+      "ส.ค.70",
+      "ก.ย.70"
+    ],
+    "notes": [
+      "* หมายเหตุ Timeline การสอบคัดเลือกของ ทอ. ปี 70 อาจมีการเปลี่ยนแปลงได้ตามความเหมาะสม",
+      "กล่องสีขาว = กำหนดการ · กล่องยาวลอยเหนือตาราง = ช่วงรับสมัคร/กิจกรรมข้ามเดือน · กล่องสีส้ม = ประชุม",
+      "ช่องเลื่อนฐานะทำหน้าที่ = กำหนดให้แล้วเสร็จภายในวันที่ระบุ · ที่มา: ระบบติดตามงานแผนสรรหา ณ 1 ธ.ค. 69 (ช้างเผือกฉบับ 13 พ.ย. 69 · นพอ. ตามปฏิทิน วพอ.พอ. · นดย. ตามประกาศ 17 พ.ย. 69) · จำนวนตามประกาศรับสมัคร ทอ. ปี 2570"
+    ],
+    "titleBox": {
+      "x": 50,
+      "y": 1.2,
+      "width": 44,
+      "fontSize": 18,
+      "bgColor": "#0F172A",
+      "textColor": "#FFFFFF",
+      "align": "center"
+    }
+  },
+  "projects": [
+    {
+      "sortOrder": 0,
+      "title": "การสอบคัดเลือกโครงการช้างเผือก\nประจำปีการศึกษา 2570\n(จำนวน 30 คน)",
+      "color": "#329EC6",
+      "asOfDate": "1/12/2569",
+      "items": [
+        {
+          "startMonth": 1,
+          "endMonth": 2,
+          "sortOrder": 0,
+          "dateLabel": "27 ต.ค.69 – 22 พ.ย.69",
+          "title": "รับสมัครทาง INTERNET",
+          "type": "range",
+          "customColor": null
+        },
+        {
+          "startMonth": 3,
+          "endMonth": 3,
+          "sortOrder": 0,
+          "dateLabel": "1 ธ.ค.",
+          "title": "ผู้สมัครสอบพิมพ์บัตรประจำตัวสอบ",
+          "type": "normal",
+          "customColor": null
+        },
+        {
+          "startMonth": 8,
+          "endMonth": 8,
+          "sortOrder": 0,
+          "dateLabel": "6 พ.ค.",
+          "title": "รายงานตัวและพิมพ์ลายนิ้วมือ\n(ตามกำหนดการ นตท.)",
+          "type": "normal",
+          "customColor": null
+        },
+        {
+          "startMonth": 2,
+          "endMonth": 2,
+          "sortOrder": 0,
+          "dateLabel": "23 พ.ย.",
+          "title": "ชำระเงินค่าสมัครวันสุดท้าย",
+          "type": "normal",
+          "customColor": null
+        },
+        {
+          "startMonth": 3,
+          "endMonth": 3,
+          "sortOrder": 1,
+          "dateLabel": "5 ธ.ค.",
+          "title": "สอบวิชาการ",
+          "type": "normal",
+          "customColor": null
+        },
+        {
+          "startMonth": 3,
+          "endMonth": 3,
+          "sortOrder": 2,
+          "dateLabel": "6 ธ.ค.",
+          "title": "ประกาศผลสอบวิชาการทางอินเทอร์เน็ต",
+          "type": "normal",
+          "customColor": null
+        },
+        {
+          "startMonth": 3,
+          "endMonth": 3,
+          "sortOrder": 3,
+          "dateLabel": "8 ธ.ค.",
+          "title": "ประกาศผลเป็นทางการ\nและรายงานตัว",
+          "type": "normal",
+          "customColor": null
+        },
+        {
+          "startMonth": 3,
+          "endMonth": 3,
+          "sortOrder": 4,
+          "dateLabel": "8 ธ.ค.",
+          "title": "ทดสอบความถนัดและวิภาววิสัย",
+          "type": "normal",
+          "customColor": null
+        },
+        {
+          "startMonth": 3,
+          "endMonth": 3,
+          "sortOrder": 5,
+          "dateLabel": "9 ธ.ค.",
+          "title": "สอบสัมภาษณ์",
+          "type": "normal",
+          "customColor": null
+        },
+        {
+          "startMonth": 3,
+          "endMonth": 3,
+          "sortOrder": 6,
+          "dateLabel": "10 ธ.ค.",
+          "title": "ตรวจร่างกายทางการแพทย์",
+          "type": "normal",
+          "customColor": null
+        },
+        {
+          "startMonth": 3,
+          "endMonth": 3,
+          "sortOrder": 7,
+          "dateLabel": "11 ธ.ค.",
+          "title": "สอบพลศึกษา",
+          "type": "normal",
+          "customColor": null
+        },
+        {
+          "startMonth": 3,
+          "endMonth": 3,
+          "sortOrder": 8,
+          "dateLabel": "17 ธ.ค.",
+          "title": "ประกาศผลสอบรอบสองทางอินเทอร์เน็ต",
+          "type": "normal",
+          "customColor": null
+        },
+        {
+          "startMonth": 3,
+          "endMonth": 3,
+          "sortOrder": 9,
+          "dateLabel": "26 ธ.ค.",
+          "title": "ประกาศผลรอบสองเป็นทางการ\nรายงานตัว ทำสัญญารับทุน",
+          "type": "normal",
+          "customColor": null
+        }
+      ]
+    },
+    {
+      "sortOrder": 1,
+      "title": "การสอบคัดเลือก นตท.(ทอ.)\nประจำปีการศึกษา 2570\n(จำนวน 85 คน)\n  - บุคคลพลเรือน 75 คน\n  - นจอ.รับทุน ทอ. 10 คน",
+      "color": "#1DA0A8",
+      "asOfDate": "1/12/2569",
+      "items": [
+        {
+          "startMonth": 4,
+          "endMonth": 5,
+          "sortOrder": 0,
+          "dateLabel": "11 ม.ค.70 – 25 ก.พ.70",
+          "title": "รับสมัครทาง INTERNET",
+          "type": "range",
+          "customColor": null
+        },
+        {
+          "startMonth": 6,
+          "endMonth": 6,
+          "sortOrder": 0,
+          "dateLabel": "17 มี.ค.",
+          "title": "พิมพ์บัตรประจำตัวสอบ",
+          "type": "normal",
+          "customColor": null
+        },
+        {
+          "startMonth": 7,
+          "endMonth": 7,
+          "sortOrder": 0,
+          "dateLabel": "8 เม.ย.",
+          "title": "ประกาศผลสอบวิชาการ (ทางอินเทอร์เน็ต)",
+          "type": "normal",
+          "customColor": null
+        },
+        {
+          "startMonth": 8,
+          "endMonth": 8,
+          "sortOrder": 0,
+          "dateLabel": "6 พ.ค.",
+          "title": "รายงานตัวพิมพ์ลายนิ้วมือ",
+          "type": "normal",
+          "customColor": null
+        },
+        {
+          "startMonth": 5,
+          "endMonth": 5,
+          "sortOrder": 0,
+          "dateLabel": "26 ก.พ.",
+          "title": "ชำระเงินค่าสมัครวันสุดท้าย",
+          "type": "normal",
+          "customColor": null
+        },
+        {
+          "startMonth": 6,
+          "endMonth": 6,
+          "sortOrder": 1,
+          "dateLabel": "21 มี.ค.",
+          "title": "สอบวิชาการ",
+          "type": "normal",
+          "customColor": null
+        },
+        {
+          "startMonth": 7,
+          "endMonth": 7,
+          "sortOrder": 1,
+          "dateLabel": "17 เม.ย.",
+          "title": "รายงานตัว / ทดสอบความถนัด\nและวิภาววิสัย",
+          "type": "normal",
+          "customColor": null
+        },
+        {
+          "startMonth": 7,
+          "endMonth": 7,
+          "sortOrder": 2,
+          "dateLabel": "18–19 เม.ย.",
+          "title": "สอบพลศึกษา (2 กลุ่ม)",
+          "type": "normal",
+          "customColor": null
+        },
+        {
+          "startMonth": 7,
+          "endMonth": 7,
+          "sortOrder": 3,
+          "dateLabel": "20–23 เม.ย.",
+          "title": "ตรวจร่างกาย (4 กลุ่ม)",
+          "type": "normal",
+          "customColor": null
+        },
+        {
+          "startMonth": 7,
+          "endMonth": 7,
+          "sortOrder": 4,
+          "dateLabel": "21–22 เม.ย.",
+          "title": "สอบสัมภาษณ์ (4 กลุ่ม)",
+          "type": "normal",
+          "customColor": null
+        },
+        {
+          "startMonth": 7,
+          "endMonth": 7,
+          "sortOrder": 5,
+          "dateLabel": "30 เม.ย.",
+          "title": "ประกาศผลสอบรอบสอง (ทางอินเทอร์เน็ต)",
+          "type": "normal",
+          "customColor": null
+        }
+      ]
+    },
+    {
+      "sortOrder": 2,
+      "title": "การสอบคัดเลือก นจอ.\nประจำปีการศึกษา 2570\n(จำนวน 396 คน)\n  - บุคคลทั่วไป (ช่างเทคนิคฯ และเหล่าทั่วไป) 274 คน\n  - ทหารออนไลน์ 107 คน\n  - ทหารกองประจำการ สังกัด ทอ. 15 คน",
+      "color": "#98D1A9",
+      "asOfDate": "1/12/2569",
+      "items": [
+        {
+          "startMonth": 2,
+          "endMonth": 2,
+          "sortOrder": 0,
+          "dateLabel": "5 พ.ย.",
+          "title": "ประชุมเตรียมการรับสมัคร\nและสอบคัดเลือก",
+          "type": "meeting",
+          "customColor": null
+        },
+        {
+          "startMonth": 3,
+          "endMonth": 4,
+          "sortOrder": 0,
+          "dateLabel": "1 ธ.ค.69 – 31 ม.ค.70",
+          "title": "รับสมัครทาง INTERNET",
+          "type": "range",
+          "customColor": null
+        },
+        {
+          "startMonth": 5,
+          "endMonth": 5,
+          "sortOrder": 0,
+          "dateLabel": "ห้วง ก.พ.70",
+          "title": "ประชุมเตรียมการสอบคัดเลือก",
+          "type": "meeting",
+          "customColor": null
+        },
+        {
+          "startMonth": 6,
+          "endMonth": 6,
+          "sortOrder": 0,
+          "dateLabel": "2 มี.ค.",
+          "title": "ทดสอบความถนัดและวิภาววิสัย",
+          "type": "normal",
+          "customColor": null
+        },
+        {
+          "startMonth": 7,
+          "endMonth": 7,
+          "sortOrder": 0,
+          "dateLabel": "1–2 เม.ย.",
+          "title": "ทำสัญญา (ตัวจริง)",
+          "type": "normal",
+          "customColor": null
+        },
+        {
+          "startMonth": 8,
+          "endMonth": 8,
+          "sortOrder": 0,
+          "dateLabel": "3 พ.ค.",
+          "title": "รายงานตัวเข้าเป็นนักเรียนจ่าอากาศ",
+          "type": "normal",
+          "customColor": null
+        },
+        {
+          "startMonth": 5,
+          "endMonth": 5,
+          "sortOrder": 1,
+          "dateLabel": "2 ก.พ.",
+          "title": "ชำระเงินค่าสมัครวันสุดท้าย",
+          "type": "normal",
+          "customColor": null
+        },
+        {
+          "startMonth": 6,
+          "endMonth": 6,
+          "sortOrder": 1,
+          "dateLabel": "3–5, 8–11 มี.ค.",
+          "title": "ตรวจร่างกายทางการแพทย์",
+          "type": "normal",
+          "customColor": null
+        },
+        {
+          "startMonth": 7,
+          "endMonth": 7,
+          "sortOrder": 1,
+          "dateLabel": "2 เม.ย.",
+          "title": "ผู้สอบได้ลำดับสำรองฟังผล",
+          "type": "normal",
+          "customColor": null
+        },
+        {
+          "startMonth": 8,
+          "endMonth": 8,
+          "sortOrder": 1,
+          "dateLabel": "31 พ.ค.",
+          "title": "สิ้นสุดการเรียกทดแทน",
+          "type": "normal",
+          "customColor": null
+        },
+        {
+          "startMonth": 5,
+          "endMonth": 5,
+          "sortOrder": 2,
+          "dateLabel": "5 ก.พ.",
+          "title": "ส่งเอกสารขอรับสิทธิ์คะแนนเพิ่ม\n(วันสุดท้าย)",
+          "type": "normal",
+          "customColor": null
+        },
+        {
+          "startMonth": 6,
+          "endMonth": 6,
+          "sortOrder": 2,
+          "dateLabel": "4–5, 8–12 มี.ค.",
+          "title": "สอบสัมภาษณ์และพลศึกษา",
+          "type": "normal",
+          "customColor": null
+        },
+        {
+          "startMonth": 7,
+          "endMonth": 7,
+          "sortOrder": 2,
+          "dateLabel": "7 เม.ย.",
+          "title": "ผู้สอบได้ลำดับสำรองทำสัญญา",
+          "type": "normal",
+          "customColor": null
+        },
+        {
+          "startMonth": 5,
+          "endMonth": 5,
+          "sortOrder": 3,
+          "dateLabel": "9 ก.พ.",
+          "title": "พิมพ์บัตรประจำตัวสอบ",
+          "type": "normal",
+          "customColor": null
+        },
+        {
+          "startMonth": 6,
+          "endMonth": 6,
+          "sortOrder": 3,
+          "dateLabel": "25 มี.ค.",
+          "title": "ประกาศผลสอบขั้นสุดท้าย",
+          "type": "normal",
+          "customColor": null
+        },
+        {
+          "startMonth": 5,
+          "endMonth": 5,
+          "sortOrder": 4,
+          "dateLabel": "11 ก.พ.",
+          "title": "ประกาศที่นั่งสอบ",
+          "type": "normal",
+          "customColor": null
+        },
+        {
+          "startMonth": 6,
+          "endMonth": 6,
+          "sortOrder": 4,
+          "dateLabel": "26–28 มี.ค.",
+          "title": "ยืนยันสิทธิ์/รับทราบกำหนดทำสัญญา",
+          "type": "normal",
+          "customColor": null
+        },
+        {
+          "startMonth": 5,
+          "endMonth": 5,
+          "sortOrder": 5,
+          "dateLabel": "14 ก.พ.",
+          "title": "สอบวิชาการ",
+          "type": "normal",
+          "customColor": null
+        },
+        {
+          "startMonth": 5,
+          "endMonth": 5,
+          "sortOrder": 6,
+          "dateLabel": "25 ก.พ.",
+          "title": "ประกาศผลสอบวิชาการ",
+          "type": "normal",
+          "customColor": null
+        },
+        {
+          "startMonth": 5,
+          "endMonth": 5,
+          "sortOrder": 7,
+          "dateLabel": "26–28 ก.พ.",
+          "title": "ยืนยันสิทธิ์สอบรอบสอง",
+          "type": "normal",
+          "customColor": null
+        }
+      ]
+    },
+    {
+      "sortOrder": 3,
+      "title": "การสอบคัดเลือก นพอ.\nหลักสูตรพยาบาลศาสตรบัณฑิต วพอ.พอ.\nประจำปีการศึกษา 2570\n(จำนวน 64 คน)\n  - หญิง 58 คน, ชาย 6 คน",
+      "color": "#D9A05B",
+      "asOfDate": "1/12/2569",
+      "items": [
+        {
+          "startMonth": 5,
+          "endMonth": 7,
+          "sortOrder": 0,
+          "dateLabel": "16 ก.พ.70 – 22 เม.ย.70",
+          "title": "รับสมัครทาง INTERNET",
+          "type": "range",
+          "customColor": null
+        },
+        {
+          "startMonth": 8,
+          "endMonth": 8,
+          "sortOrder": 0,
+          "dateLabel": "1 พ.ค.",
+          "title": "ประกาศรายชื่อผู้มีสิทธิ์เข้ารับการทดสอบ",
+          "type": "normal",
+          "customColor": null
+        },
+        {
+          "startMonth": 9,
+          "endMonth": 9,
+          "sortOrder": 0,
+          "dateLabel": "4 มิ.ย.",
+          "title": "ทำสัญญารอบที่ 2 (บุคคลสำรอง)",
+          "type": "normal",
+          "customColor": null
+        },
+        {
+          "startMonth": 10,
+          "endMonth": 10,
+          "sortOrder": 0,
+          "dateLabel": "20 ก.ค.",
+          "title": "มอบตัวเข้ารับการศึกษา",
+          "type": "normal",
+          "customColor": null
+        },
+        {
+          "startMonth": 8,
+          "endMonth": 8,
+          "sortOrder": 1,
+          "dateLabel": "2 พ.ค.",
+          "title": "ยืนยันสิทธิ์เข้ารับการทดสอบ",
+          "type": "normal",
+          "customColor": null
+        },
+        {
+          "startMonth": 8,
+          "endMonth": 8,
+          "sortOrder": 2,
+          "dateLabel": "3 พ.ค.",
+          "title": "ทดสอบความถนัด วิภาววิสัย\nและจิตวิทยา",
+          "type": "normal",
+          "customColor": null
+        },
+        {
+          "startMonth": 8,
+          "endMonth": 8,
+          "sortOrder": 3,
+          "dateLabel": "3 พ.ค.",
+          "title": "ทดสอบสมรรถภาพร่างกาย",
+          "type": "normal",
+          "customColor": null
+        },
+        {
+          "startMonth": 8,
+          "endMonth": 8,
+          "sortOrder": 4,
+          "dateLabel": "5–7 พ.ค.",
+          "title": "ตรวจร่างกายและสอบสัมภาษณ์\n(3 กลุ่ม)",
+          "type": "normal",
+          "customColor": null
+        },
+        {
+          "startMonth": 8,
+          "endMonth": 8,
+          "sortOrder": 5,
+          "dateLabel": "19 พ.ค.",
+          "title": "ประกาศผลการคัดเลือก",
+          "type": "normal",
+          "customColor": null
+        },
+        {
+          "startMonth": 8,
+          "endMonth": 8,
+          "sortOrder": 6,
+          "dateLabel": "25 พ.ค.",
+          "title": "ทำสัญญารอบที่ 1",
+          "type": "normal",
+          "customColor": null
+        }
+      ]
+    },
+    {
+      "sortOrder": 4,
+      "title": "การสอบคัดเลือก นักเรียนดุริยางค์ ทอ.\nประจำปี 2570\n(จำนวน 12 คน)\n  - เพศชาย อายุ 15–18 ปี (จบ ม.3)",
+      "color": "#FFD966",
+      "asOfDate": "1/12/2569",
+      "items": [
+        {
+          "startMonth": 3,
+          "endMonth": 3,
+          "sortOrder": 0,
+          "dateLabel": "1 ธ.ค.69 – 25 ธ.ค.69",
+          "title": "รับสมัครทาง INTERNET",
+          "type": "normal",
+          "customColor": null
+        },
+        {
+          "startMonth": 4,
+          "endMonth": 4,
+          "sortOrder": 0,
+          "dateLabel": "14 ม.ค.",
+          "title": "ประกาศรายชื่อผู้มีสิทธิ์สอบ",
+          "type": "normal",
+          "customColor": null
+        },
+        {
+          "startMonth": 5,
+          "endMonth": 5,
+          "sortOrder": 0,
+          "dateLabel": "3–4 ก.พ.",
+          "title": "ประกาศผลสอบภาคปฏิบัติ\nและภาควิชาการ",
+          "type": "normal",
+          "customColor": null
+        },
+        {
+          "startMonth": 6,
+          "endMonth": 6,
+          "sortOrder": 0,
+          "dateLabel": "5 มี.ค.",
+          "title": "ผู้สอบได้ตัวจริงทำสัญญา",
+          "type": "normal",
+          "customColor": null
+        },
+        {
+          "startMonth": 8,
+          "endMonth": 8,
+          "sortOrder": 0,
+          "dateLabel": "3 พ.ค.",
+          "title": "รายงานตัวเข้าเป็น นดย.",
+          "type": "normal",
+          "customColor": null
+        },
+        {
+          "startMonth": 3,
+          "endMonth": 3,
+          "sortOrder": 1,
+          "dateLabel": "29 ธ.ค.",
+          "title": "สิ้นสุดการชำระเงินค่าสมัคร",
+          "type": "normal",
+          "customColor": null
+        },
+        {
+          "startMonth": 4,
+          "endMonth": 4,
+          "sortOrder": 1,
+          "dateLabel": "18–22 ม.ค.",
+          "title": "สอบภาคปฏิบัติ",
+          "type": "normal",
+          "customColor": null
+        },
+        {
+          "startMonth": 5,
+          "endMonth": 5,
+          "sortOrder": 1,
+          "dateLabel": "8 ก.พ.",
+          "title": "ตรวจร่างกาย",
+          "type": "normal",
+          "customColor": null
+        },
+        {
+          "startMonth": 4,
+          "endMonth": 4,
+          "sortOrder": 2,
+          "dateLabel": "25 ม.ค.",
+          "title": "สอบภาควิชาการ",
+          "type": "normal",
+          "customColor": null
+        },
+        {
+          "startMonth": 5,
+          "endMonth": 5,
+          "sortOrder": 2,
+          "dateLabel": "9 ก.พ.",
+          "title": "ทดสอบร่างกายพลศึกษา",
+          "type": "normal",
+          "customColor": null
+        },
+        {
+          "startMonth": 5,
+          "endMonth": 5,
+          "sortOrder": 3,
+          "dateLabel": "9 ก.พ.",
+          "title": "สอบวิภาววิสัย",
+          "type": "normal",
+          "customColor": null
+        },
+        {
+          "startMonth": 5,
+          "endMonth": 5,
+          "sortOrder": 4,
+          "dateLabel": "10–12 ก.พ.",
+          "title": "สอบสัมภาษณ์",
+          "type": "normal",
+          "customColor": null
+        },
+        {
+          "startMonth": 5,
+          "endMonth": 5,
+          "sortOrder": 5,
+          "dateLabel": "26 ก.พ.",
+          "title": "ประกาศผลรอบสุดท้าย",
+          "type": "normal",
+          "customColor": null
+        }
+      ]
+    },
+    {
+      "sortOrder": 5,
+      "title": "การสอบคัดเลือกกำลังพลสำรอง\nเข้าทำหน้าที่ทหารชั่วคราว (ทหารอาสา)\nประจำปีงบประมาณ 70\n(จำนวน 50 อัตรา)",
+      "color": "#FED6D0",
+      "asOfDate": "1/12/2569",
+      "items": [
+        {
+          "startMonth": 1,
+          "endMonth": 2,
+          "sortOrder": 0,
+          "dateLabel": "19 ต.ค.69 – 22 พ.ย.69",
+          "title": "รับสมัครทาง INTERNET",
+          "type": "range",
+          "customColor": null
+        },
+        {
+          "startMonth": 3,
+          "endMonth": 3,
+          "sortOrder": 0,
+          "dateLabel": "4 ธ.ค.",
+          "title": "ประกาศผลการสอบคัดเลือกรอบแรก",
+          "type": "normal",
+          "customColor": null
+        },
+        {
+          "startMonth": 4,
+          "endMonth": 4,
+          "sortOrder": 0,
+          "dateLabel": "5–6 ม.ค.",
+          "title": "ตรวจร่างกายทางการแพทย์และพิมพ์ลายนิ้วมือ",
+          "type": "normal",
+          "customColor": null
+        },
+        {
+          "startMonth": 2,
+          "endMonth": 2,
+          "sortOrder": 0,
+          "dateLabel": "24 พ.ย.",
+          "title": "ประชุมเตรียมการสอบคัดเลือก\nห้องประชุม กพ.ทอ.",
+          "type": "meeting",
+          "customColor": null
+        },
+        {
+          "startMonth": 3,
+          "endMonth": 3,
+          "sortOrder": 1,
+          "dateLabel": "14–15 ธ.ค.",
+          "title": "สอบสัมภาษณ์",
+          "type": "normal",
+          "customColor": null
+        },
+        {
+          "startMonth": 4,
+          "endMonth": 4,
+          "sortOrder": 1,
+          "dateLabel": "21 ม.ค.",
+          "title": "ประกาศผลการตรวจร่างกายทางการแพทย์",
+          "type": "normal",
+          "customColor": null
+        },
+        {
+          "startMonth": 2,
+          "endMonth": 2,
+          "sortOrder": 1,
+          "dateLabel": "24 พ.ย.",
+          "title": "ประกาศรายชื่อผู้มีสิทธิ์สอบ",
+          "type": "normal",
+          "customColor": null
+        },
+        {
+          "startMonth": 3,
+          "endMonth": 3,
+          "sortOrder": 2,
+          "dateLabel": "16 ธ.ค.",
+          "title": "ทดสอบสมรรถภาพร่างกาย",
+          "type": "normal",
+          "customColor": null
+        },
+        {
+          "startMonth": 2,
+          "endMonth": 2,
+          "sortOrder": 2,
+          "dateLabel": "30 พ.ย.",
+          "title": "สอบวิชาการ (รอบแรก)",
+          "type": "normal",
+          "customColor": null
+        },
+        {
+          "startMonth": 3,
+          "endMonth": 3,
+          "sortOrder": 3,
+          "dateLabel": "25 ธ.ค.",
+          "title": "ประกาศผลการสอบคัดเลือกรอบสอง",
+          "type": "normal",
+          "customColor": null
+        }
+      ]
+    },
+    {
+      "sortOrder": 6,
+      "title": "การสอบคัดเลือกกำลังพลสำรอง\nเป็นการชั่วคราว (ทหารอาสา)\nสังกัด ทอ. เป็นทหารประจำการ\nประจำปีงบประมาณ 70\n(จำนวน 4 อัตรา)",
+      "color": "#FC9B8E",
+      "asOfDate": "1/12/2569",
+      "items": [
+        {
+          "startMonth": 10,
+          "endMonth": 10,
+          "sortOrder": 0,
+          "dateLabel": "15 ก.ค.",
+          "title": "สอบวิชาการ (รอบแรก)",
+          "type": "normal",
+          "customColor": null
+        },
+        {
+          "startMonth": 11,
+          "endMonth": 11,
+          "sortOrder": 0,
+          "dateLabel": "7 ส.ค.",
+          "title": "ประกาศผลการสอบคัดเลือกรอบสุดท้าย",
+          "type": "normal",
+          "customColor": null
+        },
+        {
+          "startMonth": 10,
+          "endMonth": 10,
+          "sortOrder": 1,
+          "dateLabel": "16 ก.ค.",
+          "title": "ทดสอบสมรรถภาพร่างกาย",
+          "type": "normal",
+          "customColor": null
+        },
+        {
+          "startMonth": 10,
+          "endMonth": 10,
+          "sortOrder": 2,
+          "dateLabel": "16 ก.ค.",
+          "title": "ทดสอบวิภาววิสัย",
+          "type": "normal",
+          "customColor": null
+        },
+        {
+          "startMonth": 10,
+          "endMonth": 10,
+          "sortOrder": 3,
+          "dateLabel": "17 ก.ค.",
+          "title": "สอบสัมภาษณ์",
+          "type": "normal",
+          "customColor": null
+        },
+        {
+          "startMonth": 10,
+          "endMonth": 10,
+          "sortOrder": 4,
+          "dateLabel": "22 ก.ค.",
+          "title": "ประกาศผลการสอบคัดเลือกรอบแรก",
+          "type": "normal",
+          "customColor": null
+        },
+        {
+          "startMonth": 10,
+          "endMonth": 10,
+          "sortOrder": 5,
+          "dateLabel": "24 ก.ค.",
+          "title": "รายงานตัวตรวจร่างกาย\nและพิมพ์ลายนิ้วมือ (ตัวจริง)",
+          "type": "normal",
+          "customColor": null
+        }
+      ]
+    },
+    {
+      "sortOrder": 7,
+      "title": "การรับสมัครและสอบคัดเลือกบุคคล\nเข้ารับราชการใน ทอ. (คอค.ทอ.)\nประจำปี 2570\n(จำนวน 120 อัตรา)\n  - บุคลากรทางการแพทย์ (น.สัญญาบัตร) 27 อัตรา\n  - น.สัญญาบัตร (บุคคลทั่วไป, ทหารกองหนุน) 7 อัตรา\n  - น.ประทวน เลื่อนฐานะฯ ป.ตรี ปรับ 11 อัตรา\n  - น.ประทวน (บุคคลทั่วไป, ทหารกองหนุน,\n    พนักงานราชการ) 57 อัตรา\n  - ข้าราชการพลเรือนกลาโหม 18 อัตรา",
+      "color": "#FE8A8F",
+      "asOfDate": "1/12/2569",
+      "items": [
+        {
+          "startMonth": 4,
+          "endMonth": 5,
+          "sortOrder": 0,
+          "dateLabel": "1 ม.ค.70 – 28 ก.พ.70",
+          "title": "รับสมัครทาง INTERNET",
+          "type": "range",
+          "customColor": null
+        },
+        {
+          "startMonth": 6,
+          "endMonth": 6,
+          "sortOrder": 0,
+          "dateLabel": "8 มี.ค.",
+          "title": "รับทราบที่นั่งสอบรอบแรก",
+          "type": "normal",
+          "customColor": null
+        },
+        {
+          "startMonth": 7,
+          "endMonth": 7,
+          "sortOrder": 0,
+          "dateLabel": "6 เม.ย.",
+          "title": "สอบวิชาการ",
+          "type": "normal",
+          "customColor": null
+        },
+        {
+          "startMonth": 8,
+          "endMonth": 8,
+          "sortOrder": 0,
+          "dateLabel": "5–7 พ.ค.",
+          "title": "สอบสัมภาษณ์",
+          "type": "normal",
+          "customColor": null
+        },
+        {
+          "startMonth": 9,
+          "endMonth": 9,
+          "sortOrder": 0,
+          "dateLabel": "1 มิ.ย.",
+          "title": "ประกาศผลการสอบคัดเลือกรอบสอง",
+          "type": "normal",
+          "customColor": null
+        },
+        {
+          "startMonth": 6,
+          "endMonth": 6,
+          "sortOrder": 1,
+          "dateLabel": "22–23 มี.ค.",
+          "title": "สอบปฏิบัติ รอบแรก",
+          "type": "normal",
+          "customColor": null
+        },
+        {
+          "startMonth": 7,
+          "endMonth": 7,
+          "sortOrder": 1,
+          "dateLabel": "21 เม.ย.",
+          "title": "ประกาศผลการสอบคัดเลือกรอบแรก",
+          "type": "normal",
+          "customColor": null
+        },
+        {
+          "startMonth": 8,
+          "endMonth": 8,
+          "sortOrder": 1,
+          "dateLabel": "10–11 พ.ค.",
+          "title": "ทดสอบสมรรถภาพร่างกาย",
+          "type": "normal",
+          "customColor": null
+        },
+        {
+          "startMonth": 9,
+          "endMonth": 9,
+          "sortOrder": 1,
+          "dateLabel": "7–9 มิ.ย.",
+          "title": "ตรวจร่างกายทางการแพทย์",
+          "type": "normal",
+          "customColor": null
+        },
+        {
+          "startMonth": 7,
+          "endMonth": 7,
+          "sortOrder": 2,
+          "dateLabel": "23 เม.ย.",
+          "title": "ทดสอบวิภาววิสัย",
+          "type": "normal",
+          "customColor": null
+        },
+        {
+          "startMonth": 8,
+          "endMonth": 8,
+          "sortOrder": 2,
+          "dateLabel": "12–18 พ.ค.",
+          "title": "สอบปฏิบัติ รอบสอง",
+          "type": "normal",
+          "customColor": null
+        },
+        {
+          "startMonth": 9,
+          "endMonth": 9,
+          "sortOrder": 2,
+          "dateLabel": "7–9 มิ.ย.",
+          "title": "ตรวจสอบประวัติและพฤติการณ์",
+          "type": "normal",
+          "customColor": null
+        },
+        {
+          "startMonth": 9,
+          "endMonth": 9,
+          "sortOrder": 3,
+          "dateLabel": "30 มิ.ย.",
+          "title": "ประกาศผลการสอบคัดเลือกรอบสุดท้าย",
+          "type": "normal",
+          "customColor": null
+        }
+      ]
+    },
+    {
+      "sortOrder": 8,
+      "title": "น.ประทวนเลื่อนฐานะฯ ทำหน้าที่\nประจำปีงบประมาณ 71\n(จำนวน 183 อัตรา)",
+      "color": "#BDD7EE",
+      "asOfDate": "1/12/2569",
+      "items": [
+        {
+          "startMonth": 6,
+          "endMonth": 6,
+          "sortOrder": 0,
+          "dateLabel": "ภายใน 17 มี.ค.",
+          "title": "ผู้สมัครส่งใบสมัคร หน.นขต.ทอ.",
+          "type": "normal",
+          "customColor": null
+        },
+        {
+          "startMonth": 7,
+          "endMonth": 7,
+          "sortOrder": 0,
+          "dateLabel": "ภายใน 21 เม.ย.",
+          "title": "ประกาศรายชื่อผู้มีสิทธิ์สอบ",
+          "type": "normal",
+          "customColor": null
+        },
+        {
+          "startMonth": 8,
+          "endMonth": 8,
+          "sortOrder": 0,
+          "dateLabel": "ภายใน 13 พ.ค.",
+          "title": "สอบขั้นที่ 1 (ภาควิชาการ)",
+          "type": "normal",
+          "customColor": null
+        },
+        {
+          "startMonth": 9,
+          "endMonth": 9,
+          "sortOrder": 0,
+          "dateLabel": "ภายใน 9 มิ.ย.",
+          "title": "ประกาศผลสอบขั้นที่ 1",
+          "type": "normal",
+          "customColor": null
+        },
+        {
+          "startMonth": 10,
+          "endMonth": 10,
+          "sortOrder": 0,
+          "dateLabel": "ภายใน 9 ก.ค.",
+          "title": "สอบขั้นที่ 2 แล้วเสร็จ\n(สัมภาษณ์/สมรรถภาพร่างกาย)",
+          "type": "normal",
+          "customColor": null
+        },
+        {
+          "startMonth": 9,
+          "endMonth": 10,
+          "sortOrder": 0,
+          "dateLabel": "28 มิ.ย.–2 ก.ค.",
+          "title": "สอบสัมภาษณ์ ณ รร.นฝ.ยศ.ทอ.\n(ราว 500 คน)",
+          "type": "range",
+          "customColor": null
+        },
+        {
+          "startMonth": 10,
+          "endMonth": 10,
+          "sortOrder": 1,
+          "dateLabel": "ภายใน 23 ก.ค.",
+          "title": "ประกาศผลสอบขั้นสุดท้าย",
+          "type": "normal",
+          "customColor": null
+        },
+        {
+          "startMonth": 10,
+          "endMonth": 10,
+          "sortOrder": 2,
+          "dateLabel": "ภายใน 30 ก.ค.",
+          "title": "ส่งรายชื่อให้ กพ.ทอ.\nขออนุมัติตัวบุคคล",
+          "type": "normal",
+          "customColor": null
+        }
+      ]
+    }
+  ]
+}
