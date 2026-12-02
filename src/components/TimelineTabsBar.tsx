@@ -73,15 +73,15 @@ export function TimelineTabsBar({
   };
 
   return (
-    <div className="no-print print:hidden bg-slate-100 border-b border-slate-200">
-      <div className="max-w-[1920px] mx-auto px-3 sm:px-4 pt-1.5 flex items-end gap-1 overflow-x-auto">
+    <div className="no-print print:hidden relative z-40 bg-slate-100 border-b border-slate-200">
+      <div className="max-w-[1920px] mx-auto px-3 sm:px-4 pt-1.5 flex items-end gap-1">
         <div className="inline-flex items-center gap-1 text-[11px] font-bold text-slate-500 px-2 pb-1.5 shrink-0 select-none">
           <LayoutGrid className="w-3.5 h-3.5 text-slate-400" />
           หน้า Timeline
         </div>
 
-        {/* Timeline Tabs */}
-        <div className="flex items-end gap-1 min-w-0">
+        {/* Timeline Tabs (horizontally scrollable without clipping dropdown) */}
+        <div className="flex items-end gap-1 min-w-0 overflow-x-auto">
           {boards.map((board) => {
             const isActive = board.id === activeBoardId;
             const isEditing = editingId === board.id;
@@ -215,7 +215,7 @@ export function TimelineTabsBar({
           </button>
 
           {menuOpen && (
-            <div className="absolute left-0 top-full mt-1 z-40 w-64 rounded-lg border border-slate-200 bg-white shadow-xl py-1 text-xs">
+            <div className="absolute left-0 top-full mt-1 z-50 w-64 rounded-lg border border-slate-200 bg-white shadow-xl py-1 text-xs">
               {activeBoard && (
                 <button
                   type="button"
