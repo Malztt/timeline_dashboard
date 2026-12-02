@@ -61,6 +61,8 @@ export interface StorageHealth {
 /** Contract shared by the SQLite and MongoDB repositories. Errors are thrown as ApiError. */
 export interface TimelineRepository {
   getBoardResponse(): Promise<BoardResponse>;
+  getBoardVersion(): Promise<string>;
+  touchBoardUpdatedAt(): Promise<string>;
   updateBoardSettings(patch: UpdateBoardInput): Promise<BoardSettings>;
   createProject(input: CreateProjectInput): Promise<ProjectWithItems>;
   updateProject(id: string, patch: UpdateProjectInput): Promise<ProjectWithoutItems>;

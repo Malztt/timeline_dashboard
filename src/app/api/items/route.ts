@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { createItem } from '@/lib/db';
 import { errorResponse, handleRouteError, parseJsonBody } from '@/lib/http';
+import { notifyBoardUpdated } from '@/lib/realtime-server';
 import { validateCreateItem } from '@/lib/validation';
 
 export const runtime = 'nodejs';
@@ -17,6 +18,7 @@ export async function POST(request: Request): Promise<NextResponse> {
 
   try {
     const item = await createItem(validation.data);
+    await notifyBoardUpdated(request, 'item:create');
     return NextResponse.json({ item }, { status: 201 });
   } catch (err) {
     return handleRouteError(err);

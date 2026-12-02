@@ -11,6 +11,7 @@ import {
   useSensors,
   type CollisionDetection,
   type DragEndEvent,
+  type DragMoveEvent,
   type DragStartEvent,
 } from '@dnd-kit/core';
 import {
@@ -30,6 +31,10 @@ import {
   type TimelineItem,
   type VerticalAlign,
 } from '@/types/timeline';
+import type {
+  LocalDragBroadcastPayload,
+  RemoteDragState,
+} from '@/types/realtime';
 import { EventCardContent } from './EventCard';
 import { FloatingTitleBox } from './FloatingTitleBox';
 import { FooterNotes } from './FooterNotes';
@@ -82,6 +87,10 @@ interface TimelineBoardProps {
   onDeleteItem: (item: TimelineItem) => void;
   onMoveItem: (req: MoveItemRequest) => Promise<void> | void;
   onResizeSpan: (item: TimelineItem, nextEndMonth: number) => void;
+  remoteDrags?: RemoteDragState[];
+  onLocalDragStateChange?: (isDragging: boolean) => void;
+  onLocalDragMove?: (payload: LocalDragBroadcastPayload) => void;
+  onLocalDragEnd?: () => void;
 }
 
 type EditingHeaderKey =
@@ -262,6 +271,10 @@ export function TimelineBoard({
   onDeleteItem,
   onMoveItem,
   onResizeSpan,
+  remoteDrags = [],
+  onLocalDragStateChange,
+  onLocalDragMove,
+  onLocalDragEnd,
 }: TimelineBoardProps) {
   const [editingHeader, setEditingHeader] = useState<EditingHeaderKey>(null);
   const [headerDraft, setHeaderDraft] = useState('');
@@ -718,14 +731,89 @@ export function TimelineBoard({
     }
   };
 
+  const broadcastDragPosition = (
+    item: TimelineItem,
+    translatedRect: { left: number; top: number; width: number; height: number } | null | undefined,
+    overId?: string | null
+  ) => {
+    if (!onLocalDragMove || !translatedRect || !editCanvasRef.current) return;
+    const canvasRect = editCanvasRef.current.getBoundingClientRect();
+    if (canvasRect.width <= 0 || canvasRect.height <= 0) return;
+
+    const centerX = translatedRect.left + translatedRect.width / 2;
+    const centerY = translatedRect.top + translatedRect.height / 2;
+    const xPct = Math.max(
+      0,
+      Math.min(100, ((centerX - canvasRect.left) / canvasRect.width) * 100)
+    );
+    const yPct = Math.max(
+      0,
+      Math.min(100, ((centerY - canvasRect.top) / canvasRect.height) * 100)
+    );
+
+    let targetProjectId: string | undefined;
+    let targetMonth: number | undefined;
+    if (overId) {
+      const cellTarget = parseCellDroppableId(overId);
+      if (cellTarget) {
+        targetProjectId = cellTarget.projectId;
+        targetMonth = cellTarget.month;
+      } else {
+        const overItem = itemsById.get(overId);
+        if (overItem) {
+          targetProjectId = overItem.projectId;
+          targetMonth = overItem.startMonth;
+        }
+      }
+    }
+
+    onLocalDragMove({
+      itemId: item.id,
+      itemTitle: item.title,
+      itemDateLabel: item.dateLabel,
+      itemType: item.type,
+      itemCustomColor: item.customColor,
+      xPct: Math.round(xPct * 100) / 100,
+      yPct: Math.round(yPct * 100) / 100,
+      targetProjectId,
+      targetMonth,
+    });
+  };
+
   // DnD handlers
   const handleDragStart = (event: DragStartEvent) => {
     const item = itemsById.get(String(event.active.id)) ?? null;
     setActiveDragItem(item);
+    onLocalDragStateChange?.(true);
+    if (item) {
+      broadcastDragPosition(
+        item,
+        event.active.rect.current.translated ?? event.active.rect.current.initial,
+        null
+      );
+    }
+  };
+
+  const handleDragMove = (event: DragMoveEvent) => {
+    const item = itemsById.get(String(event.active.id));
+    if (!item) return;
+    broadcastDragPosition(
+      item,
+      event.active.rect.current.translated,
+      event.over ? String(event.over.id) : null
+    );
+  };
+
+  const handleDragCancel = () => {
+    setActiveDragItem(null);
+    onLocalDragStateChange?.(false);
+    onLocalDragEnd?.();
   };
 
   const handleDragEnd = (event: DragEndEvent) => {
     setActiveDragItem(null);
+    onLocalDragStateChange?.(false);
+    onLocalDragEnd?.();
     const { active, over } = event;
     if (!over) return;
 
@@ -1295,6 +1383,8 @@ export function TimelineBoard({
             sensors={sensors}
             collisionDetection={gridCollisionDetection}
             onDragStart={handleDragStart}
+            onDragMove={handleDragMove}
+            onDragCancel={handleDragCancel}
             onDragEnd={handleDragEnd}
           >
             <div
@@ -1383,6 +1473,48 @@ export function TimelineBoard({
                 readOnly={false}
                 onChangeNotes={(nextNotes) => onUpdateBoard({ notes: nextNotes })}
               />
+
+              {/* Live Remote Drag Ghost Overlays (hidden during print) */}
+              {remoteDrags.map((drag) => {
+                const ghostItem: TimelineItem = {
+                  id: drag.itemId,
+                  projectId: drag.targetProjectId ?? '',
+                  startMonth: drag.targetMonth ?? 1,
+                  endMonth: drag.targetMonth ?? 1,
+                  sortOrder: 0,
+                  dateLabel: drag.itemDateLabel,
+                  title: drag.itemTitle,
+                  type: drag.itemType,
+                  customColor: drag.itemCustomColor,
+                };
+                return (
+                  <div
+                    key={drag.clientId}
+                    className="no-print print:hidden pointer-events-none absolute z-40 w-44 -translate-x-1/2 -translate-y-1/2 transition-[left,top] duration-75 ease-out"
+                    style={{
+                      left: `${drag.xPct}%`,
+                      top: `${drag.yPct}%`,
+                    }}
+                  >
+                    <div
+                      className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold text-white shadow-sm mb-1"
+                      style={{ backgroundColor: drag.userColor }}
+                    >
+                      <span className="inline-block h-1.5 w-1.5 rounded-full bg-white animate-pulse" />
+                      {drag.userName} กำลังย้าย
+                    </div>
+                    <div
+                      className="rounded-md shadow-xl ring-2 bg-white/95 opacity-95"
+                      style={{
+                        borderColor: drag.userColor,
+                        boxShadow: `0 10px 25px -5px rgba(15,23,42,0.22), 0 0 0 2px ${drag.userColor}`,
+                      }}
+                    >
+                      <EventCardContent item={ghostItem} compact={false} isOverlay />
+                    </div>
+                  </div>
+                );
+              })}
             </div>
 
             <DragOverlay dropAnimation={null}>

@@ -835,6 +835,25 @@ export async function resetBoardToSeed(): Promise<BoardResponse> {
   return replaceAllBoardData(getInitialSeedData());
 }
 
+export async function getBoardVersion(): Promise<string> {
+  const { boardSettings } = await ensureReady();
+  const doc = await boardSettings.findOne(
+    { _id: 'default' },
+    { projection: { updatedAt: 1 } }
+  );
+  return doc?.updatedAt ?? new Date().toISOString();
+}
+
+export async function touchBoardUpdatedAt(): Promise<string> {
+  const { boardSettings } = await ensureReady();
+  const now = new Date().toISOString();
+  await boardSettings.updateOne(
+    { _id: 'default' },
+    { $set: { updatedAt: now } }
+  );
+  return now;
+}
+
 export async function checkMongoHealth(): Promise<StorageHealth> {
   const { db, dbName } = await getRawCollections();
   await db.command({ ping: 1 });
@@ -847,6 +866,8 @@ export async function checkMongoHealth(): Promise<StorageHealth> {
 
 export const mongoRepository: TimelineRepository = {
   getBoardResponse,
+  getBoardVersion,
+  touchBoardUpdatedAt,
   updateBoardSettings,
   createProject,
   updateProject,

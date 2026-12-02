@@ -21,6 +21,7 @@ import type {
   ProjectWithItems,
   TimelineItem,
 } from '@/types/timeline';
+import type { PresenceUser, SyncConnectionMode } from '@/types/realtime';
 import {
   ITEM_TYPE_FILTER_OPTIONS,
   type ColumnWidthMode,
@@ -49,6 +50,8 @@ interface ToolbarProps {
   importing: boolean;
   exportingPdf: boolean;
   copiedItem: TimelineItem | null;
+  syncMode?: SyncConnectionMode;
+  onlineUsers?: PresenceUser[];
   onChangeViewMode: (mode: ViewMode) => void;
   onChangeDensityMode: (mode: DensityMode) => void;
   onChangeColumnWidthMode: (mode: ColumnWidthMode) => void;
@@ -84,6 +87,8 @@ export function Toolbar({
   importing,
   exportingPdf,
   copiedItem,
+  syncMode = 'polling',
+  onlineUsers = [],
   onChangeViewMode,
   onChangeColumnWidthMode,
   onChangePaperSize,
@@ -266,8 +271,55 @@ export function Toolbar({
           )}
         </div>
 
-        {/* Right: Primary Print + Project + Excel + Reset */}
+        {/* Right: Sync Badge + Primary Print + Project + Excel + Reset */}
         <div className="flex flex-wrap items-center gap-1.5">
+          {syncMode === 'pusher' ? (
+            <span
+              className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-800"
+              title={
+                onlineUsers.length > 0
+                  ? `ซิงก์แบบเรียลไทม์ (Live) · ออนไลน์ ${onlineUsers.length} คน: ${onlineUsers.map((u) => u.name).join(', ')}`
+                  : 'ซิงก์แบบเรียลไทม์ (Live)'
+              }
+            >
+              <span className="relative flex h-2 w-2">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
+                <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
+              </span>
+              <span>
+                Live{onlineUsers.length > 0 ? ` · ${onlineUsers.length} คน` : ''}
+              </span>
+              {onlineUsers.length > 0 && (
+                <span className="inline-flex items-center -space-x-1 ml-0.5">
+                  {onlineUsers.slice(0, 4).map((u) => (
+                    <span
+                      key={u.id}
+                      className="inline-block h-2.5 w-2.5 rounded-full ring-1 ring-white"
+                      style={{ backgroundColor: u.color }}
+                      title={u.name}
+                    />
+                  ))}
+                </span>
+              )}
+            </span>
+          ) : syncMode === 'connecting' ? (
+            <span
+              className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-semibold text-slate-600"
+              title="กำลังเชื่อมต่อระบบซิงก์เรียลไทม์..."
+            >
+              <span className="inline-block h-2 w-2 rounded-full bg-amber-400 animate-pulse" />
+              กำลังเชื่อมต่อ...
+            </span>
+          ) : (
+            <span
+              className="inline-flex items-center gap-1.5 rounded-full border border-sky-200 bg-sky-50 px-2.5 py-1 text-[11px] font-semibold text-sky-800"
+              title="ซิงก์อัตโนมัติทุก 2.5 วินาที (ตั้งค่า Pusher Key ใน Vercel เพื่อเปิดโหมด Live Drag แบบทันที)"
+            >
+              <span className="inline-block h-2 w-2 rounded-full bg-sky-500" />
+              Auto-sync
+            </span>
+          )}
+
           <button
             type="button"
             onClick={onAddProject}

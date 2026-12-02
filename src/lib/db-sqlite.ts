@@ -869,6 +869,21 @@ export function resetBoardToSeed(): BoardResponse {
   return replaceAllBoardData(seed);
 }
 
+export function getBoardVersion(): string {
+  const db = getDb();
+  const row = db
+    .prepare('SELECT updated_at FROM board_settings WHERE id = 1')
+    .get() as { updated_at: string } | undefined;
+  return row?.updated_at ?? new Date().toISOString();
+}
+
+export function touchBoardUpdatedAt(): string {
+  const db = getDb();
+  const now = new Date().toISOString();
+  db.prepare('UPDATE board_settings SET updated_at = ? WHERE id = 1').run(now);
+  return now;
+}
+
 export function checkSqliteHealth(): StorageHealth {
   const db = getDb();
   db.prepare('SELECT 1').get();
@@ -881,6 +896,8 @@ export function checkSqliteHealth(): StorageHealth {
 
 export const sqliteRepository: TimelineRepository = {
   getBoardResponse: async () => getBoardResponse(),
+  getBoardVersion: async () => getBoardVersion(),
+  touchBoardUpdatedAt: async () => touchBoardUpdatedAt(),
   updateBoardSettings: async (patch) => updateBoardSettings(patch),
   createProject: async (input) => createProject(input),
   updateProject: async (id, patch) => updateProject(id, patch),

@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { deleteProject, updateProject } from '@/lib/db';
 import { errorResponse, handleRouteError, parseJsonBody } from '@/lib/http';
+import { notifyBoardUpdated } from '@/lib/realtime-server';
 import { validateUpdateProject } from '@/lib/validation';
 
 export const runtime = 'nodejs';
@@ -25,6 +26,7 @@ export async function PATCH(
 
   try {
     const project = await updateProject(id, validation.data);
+    await notifyBoardUpdated(request, 'project:update');
     return NextResponse.json({ project }, { status: 200 });
   } catch (err) {
     return handleRouteError(err);
@@ -32,12 +34,13 @@ export async function PATCH(
 }
 
 export async function DELETE(
-  _request: Request,
+  request: Request,
   context: RouteContext
 ): Promise<NextResponse> {
   const { id } = await context.params;
   try {
     const deletedId = await deleteProject(id);
+    await notifyBoardUpdated(request, 'project:delete');
     return NextResponse.json({ deletedId }, { status: 200 });
   } catch (err) {
     return handleRouteError(err);

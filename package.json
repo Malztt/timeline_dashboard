@@ -20,6 +20,8 @@
     "modern-screenshot": "^4.7.0",
     "mongodb": "^7.9.1",
     "next": "^15.3.3",
+    "pusher": "^5.3.4",
+    "pusher-js": "^8.6.0",
     "react": "^19.1.0",
     "react-dom": "^19.1.0"
   },

@@ -35,6 +35,7 @@ import type {
   PrintLayoutMode,
 } from '@/components/ui-utils';
 import { exportSheetsToPdf } from '@/lib/pdf-client';
+import { useRealtimeSync } from '@/hooks/useRealtimeSync';
 
 interface ToastMessage {
   id: number;
@@ -259,6 +260,106 @@ export default function TimelineDashboardPage() {
     fetchBoard();
   }, [fetchBoard]);
 
+  // Real-time sync state & guards to avoid interrupting active drags or in-flight mutations
+  const isLocalDraggingRef = useRef(false);
+  const inFlightMutationsRef = useRef(0);
+  const pendingRemoteRefreshRef = useRef(false);
+  const clientIdRef = useRef<string>('');
+  const refreshInProgressRef = useRef(false);
+
+  const refreshBoardSilently = useCallback(async () => {
+    if (refreshInProgressRef.current) {
+      pendingRemoteRefreshRef.current = true;
+      return;
+    }
+    refreshInProgressRef.current = true;
+    try {
+      const res = await fetch('/api/board', { cache: 'no-store' });
+      if (!res.ok) return;
+      const data = (await res.json()) as BoardResponse;
+      // Only apply if user hasn't started dragging while the fetch was in flight
+      if (!isLocalDraggingRef.current && inFlightMutationsRef.current === 0) {
+        setBoard(data.board);
+        setProjects(data.projects);
+      } else {
+        pendingRemoteRefreshRef.current = true;
+      }
+    } catch {
+      // ignore transient sync network errors
+    } finally {
+      refreshInProgressRef.current = false;
+    }
+  }, []);
+
+  const flushPendingRemoteRefresh = useCallback(() => {
+    if (
+      pendingRemoteRefreshRef.current &&
+      !isLocalDraggingRef.current &&
+      inFlightMutationsRef.current === 0
+    ) {
+      pendingRemoteRefreshRef.current = false;
+      void refreshBoardSilently();
+    }
+  }, [refreshBoardSilently]);
+
+  const handleRemoteBoardUpdated = useCallback(() => {
+    if (isLocalDraggingRef.current || inFlightMutationsRef.current > 0) {
+      pendingRemoteRefreshRef.current = true;
+      return;
+    }
+    void refreshBoardSilently();
+  }, [refreshBoardSilently]);
+
+  const {
+    clientId,
+    connectionMode: syncMode,
+    onlineUsers,
+    remoteDrags,
+    emitDragMove,
+    emitDragEnd,
+  } = useRealtimeSync({
+    boardUpdatedAt: board?.updatedAt ?? null,
+    isPaused: loading || Boolean(loadError),
+    onRemoteBoardUpdated: handleRemoteBoardUpdated,
+  });
+
+  useEffect(() => {
+    clientIdRef.current = clientId;
+  }, [clientId]);
+
+  const handleLocalDragStateChange = useCallback(
+    (isDragging: boolean) => {
+      isLocalDraggingRef.current = isDragging;
+      if (!isDragging) {
+        flushPendingRemoteRefresh();
+      }
+    },
+    [flushPendingRemoteRefresh]
+  );
+
+  /** Wrapper for mutating API calls: attaches x-client-id and tracks in-flight mutations */
+  const apiFetch = useCallback(
+    async (input: string, init: RequestInit = {}): Promise<Response> => {
+      const headers = new Headers(init.headers);
+      if (clientIdRef.current) {
+        headers.set('x-client-id', clientIdRef.current);
+      }
+      inFlightMutationsRef.current += 1;
+      try {
+        return await fetch(input, { ...init, headers });
+      } finally {
+        inFlightMutationsRef.current = Math.max(
+          0,
+          inFlightMutationsRef.current - 1
+        );
+        if (inFlightMutationsRef.current === 0) {
+          flushPendingRemoteRefresh();
+        }
+      }
+    },
+    [flushPendingRemoteRefresh]
+  );
+
   // Clear clipboard on Escape when no modal is open
   useEffect(() => {
     if (!copiedItem) return;
@@ -384,7 +485,7 @@ export default function TimelineDashboardPage() {
           : board.titleBox,
       });
       try {
-        const res = await fetch('/api/board', {
+        const res = await apiFetch('/api/board', {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(patch),
@@ -426,7 +527,7 @@ export default function TimelineDashboardPage() {
     setSaving(true);
     try {
       if (editingProject) {
-        const res = await fetch(`/api/projects/${editingProject.id}`, {
+        const res = await apiFetch(`/api/projects/${editingProject.id}`, {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(payload),
@@ -442,7 +543,7 @@ export default function TimelineDashboardPage() {
         );
         pushToast('success', 'บันทึกการแก้ไขโครงการแล้ว');
       } else {
-        const res = await fetch('/api/projects', {
+        const res = await apiFetch('/api/projects', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(payload),
@@ -474,7 +575,7 @@ export default function TimelineDashboardPage() {
       confirmLabel: 'ลบโครงการ',
       danger: true,
       onConfirm: async () => {
-        const res = await fetch(`/api/projects/${project.id}`, {
+        const res = await apiFetch(`/api/projects/${project.id}`, {
           method: 'DELETE',
         });
         if (!res.ok) {
@@ -503,7 +604,7 @@ export default function TimelineDashboardPage() {
       setProjects(normalized);
 
       try {
-        const res = await fetch('/api/projects/reorder', {
+        const res = await apiFetch('/api/projects/reorder', {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ orderedIds: normalized.map((p) => p.id) }),
@@ -535,7 +636,7 @@ export default function TimelineDashboardPage() {
             ? 'ชิดล่าง'
             : 'กึ่งกลาง';
       try {
-        const res = await fetch(`/api/projects/${projectId}`, {
+        const res = await apiFetch(`/api/projects/${projectId}`, {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ verticalAlign }),
@@ -566,7 +667,7 @@ export default function TimelineDashboardPage() {
             ? 'ชิดล่าง'
             : 'กึ่งกลาง';
       try {
-        const res = await fetch('/api/projects/align', {
+        const res = await apiFetch('/api/projects/align', {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ verticalAlign }),
@@ -605,7 +706,7 @@ export default function TimelineDashboardPage() {
     setSaving(true);
     try {
       if (editingItem) {
-        const res = await fetch(`/api/items/${editingItem.id}`, {
+        const res = await apiFetch(`/api/items/${editingItem.id}`, {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(payload),
@@ -626,7 +727,7 @@ export default function TimelineDashboardPage() {
         );
         pushToast('success', 'บันทึกกิจกรรมเรียบร้อย');
       } else {
-        const res = await fetch('/api/items', {
+        const res = await apiFetch('/api/items', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(payload),
@@ -659,7 +760,7 @@ export default function TimelineDashboardPage() {
   const handleDuplicateItem = useCallback(
     async (item: TimelineItem) => {
       try {
-        const res = await fetch('/api/items', {
+        const res = await apiFetch('/api/items', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -710,7 +811,7 @@ export default function TimelineDashboardPage() {
       const duration = Math.max(0, copiedItem.endMonth - copiedItem.startMonth);
       const endMonth = Math.min(12, targetMonth + duration);
       try {
-        const res = await fetch('/api/items', {
+        const res = await apiFetch('/api/items', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -757,7 +858,7 @@ export default function TimelineDashboardPage() {
       );
       setItemModalOpen(false);
       try {
-        const res = await fetch(`/api/items/${itemId}`, {
+        const res = await apiFetch(`/api/items/${itemId}`, {
           method: 'DELETE',
         });
         if (!res.ok) {
@@ -781,7 +882,7 @@ export default function TimelineDashboardPage() {
       setProjects((prev) => applyOptimisticMove(prev, req));
 
       try {
-        const res = await fetch('/api/items/move', {
+        const res = await apiFetch('/api/items/move', {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(req),
@@ -828,7 +929,7 @@ export default function TimelineDashboardPage() {
     try {
       const formData = new FormData();
       formData.append('file', file);
-      const res = await fetch('/api/import-excel', {
+      const res = await apiFetch('/api/import-excel', {
         method: 'POST',
         body: formData,
       });
@@ -865,7 +966,7 @@ export default function TimelineDashboardPage() {
       confirmLabel: 'รีเซ็ตข้อมูล',
       danger: true,
       onConfirm: async () => {
-        const res = await fetch('/api/reset', { method: 'POST' });
+        const res = await apiFetch('/api/reset', { method: 'POST' });
         if (!res.ok) {
           throw new Error(await readErrorMessage(res, 'รีเซ็ตข้อมูลไม่สำเร็จ'));
         }
@@ -969,6 +1070,8 @@ export default function TimelineDashboardPage() {
         importing={importing}
         exportingPdf={exportingPdf}
         copiedItem={copiedItem}
+        syncMode={syncMode}
+        onlineUsers={onlineUsers}
         onChangeViewMode={setViewMode}
         onChangeDensityMode={setDensityMode}
         onChangeColumnWidthMode={setColumnWidthMode}
@@ -1052,6 +1155,10 @@ export default function TimelineDashboardPage() {
             onDeleteItem={(item) => handleDeleteItemById(item.id)}
             onMoveItem={handleMoveItem}
             onResizeSpan={handleResizeSpan}
+            remoteDrags={remoteDrags}
+            onLocalDragStateChange={handleLocalDragStateChange}
+            onLocalDragMove={emitDragMove}
+            onLocalDragEnd={emitDragEnd}
           />
         )}
       </main>
