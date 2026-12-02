@@ -1,6 +1,11 @@
 import { NextResponse } from 'next/server';
 import { createProject } from '@/lib/db';
-import { errorResponse, handleRouteError, parseJsonBody } from '@/lib/http';
+import {
+  errorResponse,
+  handleRouteError,
+  jsonWithBoardVersion,
+  parseJsonBody,
+} from '@/lib/http';
 import { notifyBoardUpdated, readBoardIdFromRequest } from '@/lib/realtime-server';
 import { validateCreateProject } from '@/lib/validation';
 
@@ -18,9 +23,9 @@ export async function POST(request: Request): Promise<NextResponse> {
 
   try {
     const boardId = readBoardIdFromRequest(request);
-    const project = await createProject(validation.data, boardId);
-    await notifyBoardUpdated(request, 'project:create', undefined, boardId);
-    return NextResponse.json({ project }, { status: 201 });
+    const { project, boardUpdatedAt } = await createProject(validation.data, boardId);
+    await notifyBoardUpdated(request, 'project:create', boardUpdatedAt, boardId);
+    return jsonWithBoardVersion({ project }, boardUpdatedAt, 201);
   } catch (err) {
     return handleRouteError(err);
   }

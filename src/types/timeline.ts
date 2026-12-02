@@ -36,6 +36,10 @@ export interface BoardSummary {
   title: string;
   sortOrder: number;
   updatedAt: string;
+  projectCount: number;
+  itemCount: number;
+  previewColors: string[];
+  monthRange: string;
 }
 
 export interface BoardSettings {

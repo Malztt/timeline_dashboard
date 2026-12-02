@@ -75,15 +75,20 @@ export function getInitialSeedData(): ReplaceBoardInput {
   };
 }
 
-export function getBlankBoardData(name?: string): ReplaceBoardInput {
+export function getBlankBoardData(
+  name?: string,
+  months?: string[]
+): ReplaceBoardInput {
   const seed = rawSeed as unknown as RawSeed;
   const title = name?.trim() || 'Timeline ใหม่';
+  const resolvedMonths =
+    Array.isArray(months) && months.length > 0 ? [...months] : [...seed.board.months];
   return {
     board: {
       title,
       leftHeader: seed.board.leftHeader || 'โครงการ / แผนงาน',
       rightHeader: seed.board.rightHeader || '',
-      months: [...seed.board.months],
+      months: resolvedMonths,
       notes: [],
       titleBox: { ...DEFAULT_TITLE_BOX },
       pageBreaks: [],

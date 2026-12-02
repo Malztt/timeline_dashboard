@@ -55,6 +55,7 @@ export interface CreateBoardInput {
   mode: 'blank' | 'copy' | 'seed';
   name?: string;
   sourceBoardId?: string;
+  months?: string[];
 }
 
 export type ProjectWithoutItems = Omit<ProjectWithItems, 'items'>;
@@ -124,6 +125,17 @@ export function dedupePageBreaks(raw: unknown): string[] {
     }
   }
   return out;
+}
+
+export function formatMonthRange(months: unknown): string {
+  if (!Array.isArray(months)) return '';
+  const nonEmpty = months
+    .filter((m): m is string => typeof m === 'string')
+    .map((m) => m.trim())
+    .filter(Boolean);
+  if (nonEmpty.length === 0) return '';
+  if (nonEmpty.length === 1) return nonEmpty[0];
+  return `${nonEmpty[0]} – ${nonEmpty[nonEmpty.length - 1]}`;
 }
 
 /**

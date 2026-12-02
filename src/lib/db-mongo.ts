@@ -25,6 +25,7 @@ import { ApiError } from '@/lib/errors';
 import {
   autoSyncItemType,
   dedupePageBreaks,
+  formatMonthRange,
   normalizeItemType,
   normalizeTextAlign,
   normalizeVerticalAlign,
@@ -35,6 +36,7 @@ import {
   type TimelineRepository,
 } from '@/lib/repo-types';
 import { getBlankBoardData, getInitialSeedData } from '@/lib/seed';
+import { MAX_BOARD_MONTHS, MIN_BOARD_MONTHS } from '@/lib/thai-months';
 
 interface BoardSettingsDoc {
   _id: string;
@@ -195,14 +197,69 @@ function mapBoardDoc(doc: BoardSettingsDoc): BoardSettings {
   };
 }
 
-function mapBoardSummary(doc: BoardSettingsDoc): BoardSummary {
-  return {
+async function buildBoardSummaries(
+  docs: BoardSettingsDoc[],
+  projectsCol: Collection<ProjectDoc>,
+  itemsCol: Collection<TimelineItemDoc>
+): Promise<BoardSummary[]> {
+  if (docs.length === 0) return [];
+
+  const boardIds = docs.map((d) => d._id);
+  const projectRows = await projectsCol
+    .find(
+      { boardId: { $in: boardIds } },
+      { projection: { _id: 1, id: 1, boardId: 1, color: 1, sortOrder: 1 } }
+    )
+    .sort({ sortOrder: 1, createdAt: 1, id: 1 })
+    .toArray();
+
+  const projectCountByBoard = new Map<string, number>();
+  const previewColorsByBoard = new Map<string, string[]>();
+  const boardIdByProjectId = new Map<string, string>();
+  const allProjectIds: string[] = [];
+
+  for (const proj of projectRows) {
+    const bId = proj.boardId || DEFAULT_BOARD_ID;
+    const pId = proj.id || proj._id;
+    boardIdByProjectId.set(pId, bId);
+    allProjectIds.push(pId);
+
+    projectCountByBoard.set(bId, (projectCountByBoard.get(bId) ?? 0) + 1);
+    const colors = previewColorsByBoard.get(bId) ?? [];
+    if (colors.length < 6 && typeof proj.color === 'string' && proj.color.trim()) {
+      colors.push(proj.color.trim());
+    }
+    previewColorsByBoard.set(bId, colors);
+  }
+
+  const itemCountByBoard = new Map<string, number>();
+  if (allProjectIds.length > 0) {
+    const itemCounts = await itemsCol
+      .aggregate<{ _id: string; count: number }>([
+        { $match: { projectId: { $in: allProjectIds } } },
+        { $group: { _id: '$projectId', count: { $sum: 1 } } },
+      ])
+      .toArray();
+
+    for (const entry of itemCounts) {
+      const bId = boardIdByProjectId.get(entry._id);
+      if (bId) {
+        itemCountByBoard.set(bId, (itemCountByBoard.get(bId) ?? 0) + entry.count);
+      }
+    }
+  }
+
+  return docs.map((doc) => ({
     id: doc._id,
     tabName: defaultTabNameFor(doc),
     title: doc.title,
     sortOrder: typeof doc.sortOrder === 'number' ? doc.sortOrder : 0,
     updatedAt: doc.updatedAt,
-  };
+    projectCount: projectCountByBoard.get(doc._id) ?? 0,
+    itemCount: itemCountByBoard.get(doc._id) ?? 0,
+    previewColors: previewColorsByBoard.get(doc._id) ?? [],
+    monthRange: formatMonthRange(doc.months),
+  }));
 }
 
 function mapProjectDoc(doc: ProjectDoc): ProjectWithoutItems {
@@ -374,13 +431,28 @@ async function ensureReady(): Promise<Collections> {
   return cols;
 }
 
+async function getBoardMonthCount(
+  boardSettings: Collection<BoardSettingsDoc>,
+  boardId?: string
+): Promise<number> {
+  const id = resolveBoardId(boardId);
+  const doc = await boardSettings.findOne(
+    { _id: id },
+    { projection: { months: 1 } }
+  );
+  if (!doc || !Array.isArray(doc.months)) return 12;
+  const len = doc.months.length;
+  if (len < MIN_BOARD_MONTHS) return 12;
+  return Math.min(MAX_BOARD_MONTHS, len);
+}
+
 export async function listBoards(): Promise<BoardSummary[]> {
-  const { boardSettings } = await ensureReady();
+  const { boardSettings, projects, items } = await ensureReady();
   const docs = await boardSettings
     .find({})
     .sort({ sortOrder: 1, _id: 1 })
     .toArray();
-  return docs.map(mapBoardSummary);
+  return buildBoardSummaries(docs, projects, items);
 }
 
 export async function createBoard(input: CreateBoardInput): Promise<BoardSummary> {
@@ -432,15 +504,39 @@ export async function createBoard(input: CreateBoardInput): Promise<BoardSummary
       };
     });
 
+    const customMonths =
+      input.months && input.months.length > 0 ? [...input.months] : undefined;
+    const targetMonthCount = customMonths ? customMonths.length : null;
+
     const newItems: TimelineItemDoc[] = sourceItems
-      .filter((item) => projectIdMap.has(item.projectId))
+      .filter((item) => {
+        if (!projectIdMap.has(item.projectId)) return false;
+        if (targetMonthCount !== null && item.startMonth > targetMonthCount) {
+          return false;
+        }
+        return true;
+      })
       .map((item) => {
         const nextItemId = crypto.randomUUID();
+        const clampedEnd =
+          targetMonthCount !== null
+            ? Math.min(targetMonthCount, item.endMonth)
+            : item.endMonth;
+        const syncedType =
+          targetMonthCount !== null
+            ? autoSyncItemType(
+                normalizeItemType(item.type),
+                item.startMonth,
+                clampedEnd
+              )
+            : normalizeItemType(item.type);
         return {
           ...item,
           _id: nextItemId,
           id: nextItemId,
           projectId: projectIdMap.get(item.projectId)!,
+          endMonth: clampedEnd,
+          type: syncedType,
           textAlign: normalizeTextAlign(item.textAlign),
           createdAt: now,
           updatedAt: now,
@@ -461,7 +557,7 @@ export async function createBoard(input: CreateBoardInput): Promise<BoardSummary
       title: sourceBoard.title,
       leftHeader: sourceBoard.leftHeader,
       rightHeader: sourceBoard.rightHeader,
-      months: [...sourceBoard.months],
+      months: customMonths ?? [...sourceBoard.months],
       notes: [...sourceBoard.notes],
       titleBox: { ...DEFAULT_TITLE_BOX, ...(sourceBoard.titleBox ?? {}) },
       pageBreaks: remappedPageBreaks,
@@ -471,13 +567,31 @@ export async function createBoard(input: CreateBoardInput): Promise<BoardSummary
     await boardSettings.insertOne(newBoardDoc);
     if (newProjects.length > 0) await projects.insertMany(newProjects);
     if (newItems.length > 0) await items.insertMany(newItems);
-    return mapBoardSummary(newBoardDoc);
+    return (await buildBoardSummaries([newBoardDoc], projects, items))[0];
   }
 
   const templateData =
     input.mode === 'seed'
       ? getInitialSeedData()
-      : getBlankBoardData(input.name);
+      : getBlankBoardData(input.name, input.months);
+
+  if (input.mode === 'seed' && input.months && input.months.length > 0) {
+    const targetMonthCount = input.months.length;
+    templateData.board.months = [...input.months];
+    templateData.projects = templateData.projects.map((proj) => ({
+      ...proj,
+      items: proj.items
+        .filter((item) => item.startMonth <= targetMonthCount)
+        .map((item) => {
+          const clampedEnd = Math.min(targetMonthCount, item.endMonth);
+          return {
+            ...item,
+            endMonth: clampedEnd,
+            type: autoSyncItemType(item.type, item.startMonth, clampedEnd),
+          };
+        }),
+    }));
+  }
   const tabName =
     input.name?.trim() ||
     (input.mode === 'seed'
@@ -492,14 +606,14 @@ export async function createBoard(input: CreateBoardInput): Promise<BoardSummary
   await boardSettings.insertOne(boardDoc);
   if (projectDocs.length > 0) await projects.insertMany(projectDocs);
   if (itemDocs.length > 0) await items.insertMany(itemDocs);
-  return mapBoardSummary(boardDoc);
+  return (await buildBoardSummaries([boardDoc], projects, items))[0];
 }
 
 export async function renameBoard(
   boardId: string,
   tabName: string
 ): Promise<BoardSummary> {
-  const { boardSettings } = await ensureReady();
+  const { boardSettings, projects, items } = await ensureReady();
   const id = resolveBoardId(boardId);
   const existing = await boardSettings.findOne({ _id: id });
   if (!existing) {
@@ -511,7 +625,13 @@ export async function renameBoard(
     { _id: id },
     { $set: { tabName: nextName, updatedAt: now } }
   );
-  return mapBoardSummary({ ...existing, tabName: nextName, updatedAt: now });
+  return (
+    await buildBoardSummaries(
+      [{ ...existing, tabName: nextName, updatedAt: now }],
+      projects,
+      items
+    )
+  )[0];
 }
 
 export async function deleteBoard(boardId: string): Promise<string> {
@@ -802,16 +922,29 @@ export async function reorderProjects(
 }
 
 export async function createItem(input: CreateItemInput): Promise<TimelineItem> {
-  const { projects, items } = await ensureReady();
+  const { boardSettings, projects, items } = await ensureReady();
   const project = await projects.findOne(
     { _id: input.projectId },
-    { projection: { _id: 1 } }
+    { projection: { _id: 1, boardId: 1 } }
   );
   if (!project) {
     throw new ApiError(
       404,
       'Project not found',
       `No project found with id "${input.projectId}".`
+    );
+  }
+
+  const maxMonths = await getBoardMonthCount(boardSettings, project.boardId);
+  if (
+    input.startMonth < 1 ||
+    input.endMonth > maxMonths ||
+    input.endMonth < input.startMonth
+  ) {
+    throw new ApiError(
+      400,
+      'Invalid month range',
+      `startMonth=${input.startMonth}, endMonth=${input.endMonth} must satisfy 1 <= startMonth <= endMonth <= ${maxMonths}.`
     );
   }
 
@@ -857,36 +990,35 @@ export async function updateItem(
   id: string,
   patch: UpdateItemInput
 ): Promise<TimelineItem> {
-  const { projects, items } = await ensureReady();
+  const { boardSettings, projects, items } = await ensureReady();
   const existing = await items.findOne({ _id: id });
   if (!existing) {
     throw new ApiError(404, 'Item not found', `No timeline item found with id "${id}".`);
   }
 
   const projectId = patch.projectId !== undefined ? patch.projectId : existing.projectId;
-  if (projectId !== existing.projectId) {
-    const targetProject = await projects.findOne(
-      { _id: projectId },
-      { projection: { _id: 1 } }
+  const targetProject = await projects.findOne(
+    { _id: projectId },
+    { projection: { _id: 1, boardId: 1 } }
+  );
+  if (!targetProject) {
+    throw new ApiError(
+      404,
+      'Project not found',
+      `No target project found with id "${projectId}".`
     );
-    if (!targetProject) {
-      throw new ApiError(
-        404,
-        'Project not found',
-        `No target project found with id "${projectId}".`
-      );
-    }
   }
 
+  const maxMonths = await getBoardMonthCount(boardSettings, targetProject.boardId);
   const startMonth =
     patch.startMonth !== undefined ? patch.startMonth : existing.startMonth;
   const endMonth = patch.endMonth !== undefined ? patch.endMonth : existing.endMonth;
 
-  if (endMonth < startMonth || startMonth < 1 || endMonth > 12) {
+  if (endMonth < startMonth || startMonth < 1 || endMonth > maxMonths) {
     throw new ApiError(
       400,
       'Invalid month range',
-      `Final range startMonth=${startMonth}, endMonth=${endMonth} must satisfy 1 <= startMonth <= endMonth <= 12.`
+      `Final range startMonth=${startMonth}, endMonth=${endMonth} must satisfy 1 <= startMonth <= endMonth <= ${maxMonths}.`
     );
   }
 
@@ -944,7 +1076,7 @@ export async function moveItem(input: MoveItemInput): Promise<{
   item: TimelineItem;
   affectedProjectIds: string[];
 }> {
-  const { projects, items } = await ensureReady();
+  const { boardSettings, projects, items } = await ensureReady();
   const now = new Date().toISOString();
 
   const existing = await items.findOne({ _id: input.itemId });
@@ -958,7 +1090,7 @@ export async function moveItem(input: MoveItemInput): Promise<{
 
   const targetProject = await projects.findOne(
     { _id: input.targetProjectId },
-    { projection: { _id: 1 } }
+    { projection: { _id: 1, boardId: 1 } }
   );
   if (!targetProject) {
     throw new ApiError(
@@ -968,6 +1100,7 @@ export async function moveItem(input: MoveItemInput): Promise<{
     );
   }
 
+  const maxMonths = await getBoardMonthCount(boardSettings, targetProject.boardId);
   const oldProjectId = existing.projectId;
   const oldStartMonth = existing.startMonth;
   const duration = existing.endMonth - existing.startMonth;
@@ -976,13 +1109,13 @@ export async function moveItem(input: MoveItemInput): Promise<{
   const newEndMonth =
     input.targetEndMonth !== undefined
       ? input.targetEndMonth
-      : Math.min(12, newStartMonth + duration);
+      : Math.min(maxMonths, newStartMonth + duration);
 
-  if (newEndMonth < newStartMonth || newEndMonth > 12 || newStartMonth < 1) {
+  if (newEndMonth < newStartMonth || newEndMonth > maxMonths || newStartMonth < 1) {
     throw new ApiError(
       400,
       'Invalid month range',
-      'targetEndMonth must be >= targetStartMonth and within 1..12.'
+      `targetEndMonth must be >= targetStartMonth and within 1..${maxMonths}.`
     );
   }
 
@@ -1123,7 +1256,13 @@ export async function getBoardVersion(boardId?: string): Promise<string> {
     { _id: id },
     { projection: { updatedAt: 1 } }
   );
-  return doc?.updatedAt ?? new Date().toISOString();
+  if (doc?.updatedAt) return doc.updatedAt;
+  const fallback = await boardSettings
+    .find({}, { projection: { updatedAt: 1 } })
+    .sort({ sortOrder: 1, _id: 1 })
+    .limit(1)
+    .toArray();
+  return fallback[0]?.updatedAt ?? '';
 }
 
 export async function touchBoardUpdatedAt(boardId?: string): Promise<string> {

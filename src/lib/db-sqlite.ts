@@ -26,6 +26,7 @@ import { ApiError } from '@/lib/errors';
 import {
   autoSyncItemType,
   dedupePageBreaks,
+  formatMonthRange,
   normalizeItemType,
   normalizeTextAlign,
   normalizeVerticalAlign,
@@ -36,6 +37,7 @@ import {
   type TimelineRepository,
 } from '@/lib/repo-types';
 import { getBlankBoardData, getInitialSeedData } from '@/lib/seed';
+import { MAX_BOARD_MONTHS, MIN_BOARD_MONTHS } from '@/lib/thai-months';
 
 interface BoardRow {
   id: string;
@@ -139,14 +141,86 @@ function mapBoardRow(row: BoardRow): BoardSettings {
   };
 }
 
-function mapBoardSummaryRow(row: BoardRow): BoardSummary {
-  return {
+function parseMonthsJson(json: string | null | undefined): string[] {
+  if (!json) return [];
+  try {
+    const parsed = JSON.parse(json) as unknown;
+    return Array.isArray(parsed)
+      ? parsed.filter((m): m is string => typeof m === 'string')
+      : [];
+  } catch {
+    return [];
+  }
+}
+
+function getBoardMonthCount(db: Database.Database, boardId?: string): number {
+  const id = resolveBoardId(boardId);
+  const row = db
+    .prepare('SELECT months_json FROM boards WHERE id = ?')
+    .get(id) as { months_json: string } | undefined;
+  if (!row) return 12;
+  const len = parseMonthsJson(row.months_json).length;
+  if (len < MIN_BOARD_MONTHS) return 12;
+  return Math.min(MAX_BOARD_MONTHS, len);
+}
+
+function buildBoardSummaries(
+  db: Database.Database,
+  rows: BoardRow[]
+): BoardSummary[] {
+  if (rows.length === 0) return [];
+
+  const boardIds = rows.map((r) => r.id);
+  const placeholders = boardIds.map(() => '?').join(', ');
+
+  const projectMetaRows = db
+    .prepare(
+      `SELECT board_id, color FROM projects
+       WHERE board_id IN (${placeholders})
+       ORDER BY sort_order ASC, created_at ASC, id ASC`
+    )
+    .all(...boardIds) as { board_id: string; color: string }[];
+
+  const projectCountByBoard = new Map<string, number>();
+  const previewColorsByBoard = new Map<string, string[]>();
+  for (const proj of projectMetaRows) {
+    projectCountByBoard.set(
+      proj.board_id,
+      (projectCountByBoard.get(proj.board_id) ?? 0) + 1
+    );
+    const colors = previewColorsByBoard.get(proj.board_id) ?? [];
+    if (colors.length < 6 && typeof proj.color === 'string' && proj.color.trim()) {
+      colors.push(proj.color.trim());
+    }
+    previewColorsByBoard.set(proj.board_id, colors);
+  }
+
+  const itemCountRows = db
+    .prepare(
+      `SELECT p.board_id AS board_id, COUNT(i.id) AS cnt
+       FROM projects p
+       JOIN timeline_items i ON i.project_id = p.id
+       WHERE p.board_id IN (${placeholders})
+       GROUP BY p.board_id`
+    )
+    .all(...boardIds) as { board_id: string; cnt: number }[];
+
+  const itemCountByBoard = new Map<string, number>();
+  for (const row of itemCountRows) {
+    itemCountByBoard.set(row.board_id, row.cnt);
+  }
+
+  return rows.map((row) => ({
     id: row.id,
     tabName: row.tab_name || 'Timeline หลัก',
     title: row.title,
     sortOrder: row.sort_order,
     updatedAt: row.updated_at,
-  };
+    projectCount: projectCountByBoard.get(row.id) ?? 0,
+    itemCount: itemCountByBoard.get(row.id) ?? 0,
+    previewColors: previewColorsByBoard.get(row.id) ?? [],
+    monthRange: formatMonthRange(parseMonthsJson(row.months_json)),
+  }));
 }
 
 function mapProjectRow(row: ProjectRow): ProjectWithoutItems {
@@ -211,8 +285,8 @@ function initSchema(db: Database.Database): void {
     CREATE TABLE IF NOT EXISTS timeline_items (
       id TEXT PRIMARY KEY,
       project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
-      start_month INTEGER NOT NULL CHECK (start_month >= 1 AND start_month <= 12),
-      end_month INTEGER NOT NULL CHECK (end_month >= 1 AND end_month <= 12 AND end_month >= start_month),
+      start_month INTEGER NOT NULL CHECK (start_month >= 1 AND start_month <= 24),
+      end_month INTEGER NOT NULL CHECK (end_month >= 1 AND end_month <= 24 AND end_month >= start_month),
       sort_order INTEGER NOT NULL,
       date_label TEXT NOT NULL DEFAULT '',
       title TEXT NOT NULL DEFAULT '',
@@ -296,6 +370,55 @@ function initSchema(db: Database.Database): void {
 
   // Safe auto-migration: convert any legacy 'tentative' items to 'normal'
   db.prepare(`UPDATE timeline_items SET type = 'normal' WHERE type = 'tentative'`).run();
+
+  // Safe zero-data-loss auto-migration: widen timeline_items month CHECK from <= 12 to <= 24
+  const itemsTableMeta = db
+    .prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'timeline_items'")
+    .get() as { sql: string | null } | undefined;
+  if (itemsTableMeta?.sql && /start_month\s*<=\s*12/.test(itemsTableMeta.sql)) {
+    db.pragma('foreign_keys = OFF');
+    try {
+      const rebuildTx = db.transaction(() => {
+        db.exec(`
+          CREATE TABLE timeline_items_new (
+            id TEXT PRIMARY KEY,
+            project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+            start_month INTEGER NOT NULL CHECK (start_month >= 1 AND start_month <= 24),
+            end_month INTEGER NOT NULL CHECK (end_month >= 1 AND end_month <= 24 AND end_month >= start_month),
+            sort_order INTEGER NOT NULL,
+            date_label TEXT NOT NULL DEFAULT '',
+            title TEXT NOT NULL DEFAULT '',
+            type TEXT NOT NULL CHECK (type IN ('normal', 'range', 'meeting')),
+            custom_color TEXT,
+            text_align TEXT NOT NULL DEFAULT 'left' CHECK (text_align IN ('left', 'center', 'right')),
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+          );
+
+          INSERT INTO timeline_items_new (
+            id, project_id, start_month, end_month, sort_order,
+            date_label, title, type, custom_color, text_align, created_at, updated_at
+          )
+          SELECT
+            id, project_id, start_month, end_month, sort_order,
+            date_label, title,
+            CASE WHEN type IN ('normal', 'range', 'meeting') THEN type ELSE 'normal' END,
+            custom_color,
+            COALESCE(text_align, 'left'),
+            created_at, updated_at
+          FROM timeline_items;
+
+          DROP TABLE timeline_items;
+          ALTER TABLE timeline_items_new RENAME TO timeline_items;
+          CREATE INDEX IF NOT EXISTS idx_timeline_items_project_month_order
+            ON timeline_items(project_id, start_month, sort_order);
+        `);
+      });
+      rebuildTx();
+    } finally {
+      db.pragma('foreign_keys = ON');
+    }
+  }
 }
 
 function insertFullBoardInTx(
@@ -429,7 +552,7 @@ export function listBoards(): BoardSummary[] {
   const rows = db
     .prepare('SELECT * FROM boards ORDER BY sort_order ASC, id ASC')
     .all() as BoardRow[];
-  return rows.map(mapBoardSummaryRow);
+  return buildBoardSummaries(db, rows);
 }
 
 export function createBoard(input: CreateBoardInput): BoardSummary {
@@ -469,6 +592,12 @@ export function createBoard(input: CreateBoardInput): BoardSummary {
 
       const tabName =
         input.name?.trim() || `${sourceBoard.tab_name || 'Timeline'} (สำเนา)`;
+      const customMonths =
+        input.months && input.months.length > 0 ? input.months : undefined;
+      const targetMonthsJson = customMonths
+        ? JSON.stringify(customMonths)
+        : sourceBoard.months_json;
+      const targetMonthCount = customMonths ? customMonths.length : null;
 
       db.prepare(
         `INSERT INTO boards (id, tab_name, sort_order, title, left_header, right_header, months_json, notes_json, title_box_json, page_breaks_json, updated_at)
@@ -480,7 +609,7 @@ export function createBoard(input: CreateBoardInput): BoardSummary {
         sourceBoard.title,
         sourceBoard.left_header,
         sourceBoard.right_header,
-        sourceBoard.months_json,
+        targetMonthsJson,
         sourceBoard.notes_json,
         sourceBoard.title_box_json ?? JSON.stringify(DEFAULT_TITLE_BOX),
         JSON.stringify(remappedPageBreaks),
@@ -516,15 +645,31 @@ export function createBoard(input: CreateBoardInput): BoardSummary {
 
         const projItems = selectItems.all(proj.id) as TimelineItemRow[];
         for (const item of projItems) {
+          if (targetMonthCount !== null && item.start_month > targetMonthCount) {
+            continue;
+          }
+          const clampedEnd =
+            targetMonthCount !== null
+              ? Math.min(targetMonthCount, item.end_month)
+              : item.end_month;
+          const syncedType =
+            targetMonthCount !== null
+              ? autoSyncItemType(
+                  normalizeItemType(item.type),
+                  item.start_month,
+                  clampedEnd
+                )
+              : normalizeItemType(item.type);
+
           insertItem.run(
             crypto.randomUUID(),
             nextProjectId,
             item.start_month,
-            item.end_month,
+            clampedEnd,
             item.sort_order,
             item.date_label,
             item.title,
-            normalizeItemType(item.type),
+            syncedType,
             item.custom_color,
             normalizeTextAlign(item.text_align),
             now,
@@ -536,13 +681,31 @@ export function createBoard(input: CreateBoardInput): BoardSummary {
       const created = db
         .prepare('SELECT * FROM boards WHERE id = ?')
         .get(newBoardId) as BoardRow;
-      return mapBoardSummaryRow(created);
+      return buildBoardSummaries(db, [created])[0];
     }
 
     const templateData =
       input.mode === 'seed'
         ? getInitialSeedData()
-        : getBlankBoardData(input.name);
+        : getBlankBoardData(input.name, input.months);
+
+    if (input.mode === 'seed' && input.months && input.months.length > 0) {
+      const targetMonthCount = input.months.length;
+      templateData.board.months = [...input.months];
+      templateData.projects = templateData.projects.map((proj) => ({
+        ...proj,
+        items: proj.items
+          .filter((item) => item.startMonth <= targetMonthCount)
+          .map((item) => {
+            const clampedEnd = Math.min(targetMonthCount, item.endMonth);
+            return {
+              ...item,
+              endMonth: clampedEnd,
+              type: autoSyncItemType(item.type, item.startMonth, clampedEnd),
+            };
+          }),
+      }));
+    }
     const tabName =
       input.name?.trim() ||
       (input.mode === 'seed'
@@ -558,7 +721,7 @@ export function createBoard(input: CreateBoardInput): BoardSummary {
     const created = db
       .prepare('SELECT * FROM boards WHERE id = ?')
       .get(newBoardId) as BoardRow;
-    return mapBoardSummaryRow(created);
+    return buildBoardSummaries(db, [created])[0];
   });
 
   return tx();
@@ -581,7 +744,7 @@ export function renameBoard(boardId: string, tabName: string): BoardSummary {
     id
   );
   const updated = db.prepare('SELECT * FROM boards WHERE id = ?').get(id) as BoardRow;
-  return mapBoardSummaryRow(updated);
+  return buildBoardSummaries(db, [updated])[0];
 }
 
 export function deleteBoard(boardId: string): string {
@@ -900,14 +1063,27 @@ export function reorderProjects(orderedIds: string[], boardId?: string): string[
 export function createItem(input: CreateItemInput): TimelineItem {
   const db = getDb();
   const project = db
-    .prepare('SELECT id FROM projects WHERE id = ?')
-    .get(input.projectId) as { id: string } | undefined;
+    .prepare('SELECT id, board_id FROM projects WHERE id = ?')
+    .get(input.projectId) as { id: string; board_id: string } | undefined;
 
   if (!project) {
     throw new ApiError(
       404,
       'Project not found',
       `No project found with id "${input.projectId}".`
+    );
+  }
+
+  const maxMonths = getBoardMonthCount(db, project.board_id);
+  if (
+    input.startMonth < 1 ||
+    input.endMonth > maxMonths ||
+    input.endMonth < input.startMonth
+  ) {
+    throw new ApiError(
+      400,
+      'Invalid month range',
+      `startMonth=${input.startMonth}, endMonth=${input.endMonth} must satisfy 1 <= startMonth <= endMonth <= ${maxMonths}.`
     );
   }
 
@@ -966,28 +1142,27 @@ export function updateItem(id: string, patch: UpdateItemInput): TimelineItem {
   }
 
   const projectId = patch.projectId !== undefined ? patch.projectId : existing.project_id;
-  if (projectId !== existing.project_id) {
-    const targetProject = db
-      .prepare('SELECT id FROM projects WHERE id = ?')
-      .get(projectId) as { id: string } | undefined;
-    if (!targetProject) {
-      throw new ApiError(
-        404,
-        'Project not found',
-        `No target project found with id "${projectId}".`
-      );
-    }
+  const targetProject = db
+    .prepare('SELECT id, board_id FROM projects WHERE id = ?')
+    .get(projectId) as { id: string; board_id: string } | undefined;
+  if (!targetProject) {
+    throw new ApiError(
+      404,
+      'Project not found',
+      `No target project found with id "${projectId}".`
+    );
   }
 
+  const maxMonths = getBoardMonthCount(db, targetProject.board_id);
   const startMonth =
     patch.startMonth !== undefined ? patch.startMonth : existing.start_month;
   const endMonth = patch.endMonth !== undefined ? patch.endMonth : existing.end_month;
 
-  if (endMonth < startMonth || startMonth < 1 || endMonth > 12) {
+  if (endMonth < startMonth || startMonth < 1 || endMonth > maxMonths) {
     throw new ApiError(
       400,
       'Invalid month range',
-      `Final range startMonth=${startMonth}, endMonth=${endMonth} must satisfy 1 <= startMonth <= endMonth <= 12.`
+      `Final range startMonth=${startMonth}, endMonth=${endMonth} must satisfy 1 <= startMonth <= endMonth <= ${maxMonths}.`
     );
   }
 
@@ -1080,8 +1255,8 @@ export function moveItem(input: MoveItemInput): {
     }
 
     const targetProject = db
-      .prepare('SELECT id FROM projects WHERE id = ?')
-      .get(input.targetProjectId) as { id: string } | undefined;
+      .prepare('SELECT id, board_id FROM projects WHERE id = ?')
+      .get(input.targetProjectId) as { id: string; board_id: string } | undefined;
 
     if (!targetProject) {
       throw new ApiError(
@@ -1091,6 +1266,7 @@ export function moveItem(input: MoveItemInput): {
       );
     }
 
+    const maxMonths = getBoardMonthCount(db, targetProject.board_id);
     const oldProjectId = existing.project_id;
     const oldStartMonth = existing.start_month;
     const duration = existing.end_month - existing.start_month;
@@ -1099,13 +1275,13 @@ export function moveItem(input: MoveItemInput): {
     const newEndMonth =
       input.targetEndMonth !== undefined
         ? input.targetEndMonth
-        : Math.min(12, newStartMonth + duration);
+        : Math.min(maxMonths, newStartMonth + duration);
 
-    if (newEndMonth < newStartMonth || newEndMonth > 12 || newStartMonth < 1) {
+    if (newEndMonth < newStartMonth || newEndMonth > maxMonths || newStartMonth < 1) {
       throw new ApiError(
         400,
         'Invalid month range',
-        'targetEndMonth must be >= targetStartMonth and within 1..12.'
+        `targetEndMonth must be >= targetStartMonth and within 1..${maxMonths}.`
       );
     }
 
@@ -1209,7 +1385,11 @@ export function getBoardVersion(boardId?: string): string {
   const row = db
     .prepare('SELECT updated_at FROM boards WHERE id = ?')
     .get(id) as { updated_at: string } | undefined;
-  return row?.updated_at ?? new Date().toISOString();
+  if (row?.updated_at) return row.updated_at;
+  const fallback = db
+    .prepare('SELECT updated_at FROM boards ORDER BY sort_order ASC, id ASC LIMIT 1')
+    .get() as { updated_at: string } | undefined;
+  return fallback?.updated_at ?? '';
 }
 
 export function touchBoardUpdatedAt(boardId?: string): string {

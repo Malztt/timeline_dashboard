@@ -277,3 +277,50 @@ Resets the database back to `data/seed-timeline70.json` inside a transaction.
 
 **Response `200 OK`:**
 Returns the same payload shape as `GET /api/board`.
+
+---
+
+## 5. Multi-Timeline Boards Hub & Sync Version Header
+
+### `GET /api/boards`
+Lists all timeline boards ordered by `sortOrder ASC`, enriched with lightweight summary metadata for the **Timeline Card Hub** landing screen.
+
+**Response `200 OK`:**
+```json
+{
+  "boards": [
+    {
+      "id": "default",
+      "tabName": "Timeline หลัก",
+      "title": "Timeline แผนการสอบคัดเลือก ทอ. ประจำปีงบประมาณ 2570",
+      "sortOrder": 0,
+      "updatedAt": "2026-12-02T03:00:00.000Z",
+      "projectCount": 9,
+      "itemCount": 105,
+      "previewColors": ["#329EC6", "#1DA0A8", "#98D1A9", "#D9A05B", "#FFD966", "#FED6D0"],
+      "monthRange": "ต.ค.69 – ก.ย.70"
+    }
+  ]
+}
+```
+- `previewColors`: up to 6 project colors (`project.color`) ordered by `project.sortOrder ASC`.
+- `monthRange`: formatted from first and last non-empty labels in `months` (`"${first} – ${last}"`), or `""` if empty.
+
+### `POST /api/boards`
+Creates a new timeline board (`mode: "blank" | "copy" | "seed"`, optional `name`, optional `sourceBoardId`, optional `months`).
+- `months` (optional): array of column labels (in UI, always generated as **12 consecutive Thai Month/BE Year labels** starting from the chosen Start Month & BE Year, e.g., `ต.ค. 2569` → `["ต.ค.69", "พ.ย.69", ..., "ก.ย.70"]`, or `เม.ย. 2570` → `["เม.ย.70", ..., "มี.ค.71"]`).
+  - In `blank` mode: replaces the default 12 month headers with `months` when supplied.
+  - In `copy` / `seed` mode: if `months` is supplied, replaces the 12 month headers cleanly.
+Returns `201 Created` with `{ "board": BoardSummary }` (including `projectCount`, `itemCount`, `previewColors`, `monthRange`).
+
+### `PATCH /api/boards/:id`
+Renames a board's `tabName`. Returns `200 OK` with `{ "board": BoardSummary }` (enriched).
+
+### `DELETE /api/boards/:id`
+Deletes a board and its projects/items (blocks deleting the last remaining board with `400`).
+
+### `GET /api/board/version?boardId=...`
+Returns `{ "updatedAt": string, "realtimeEnabled": boolean }`. If the requested `boardId` does not exist, falls back to the first available board's `updatedAt` (never returns a fresh `new Date().toISOString()` on every call).
+
+### Sync Version Header (`x-board-updated-at`)
+All board/project/item mutating routes (`PATCH /api/board`, `POST/PATCH/DELETE /api/projects*`, `POST/PATCH/DELETE /api/items*`, `POST /api/import-excel`, `POST /api/reset`) MUST return the latest board `updatedAt` ISO timestamp in the `x-board-updated-at` HTTP response header so the originating client immediately syncs its known version and avoids self-echo polling reloads.

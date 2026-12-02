@@ -1,6 +1,18 @@
 import { NextResponse } from 'next/server';
 import { ApiError } from '@/lib/db';
 
+export function jsonWithBoardVersion(
+  data: unknown,
+  updatedAt?: string,
+  status = 200
+): NextResponse {
+  const headers: Record<string, string> = {};
+  if (updatedAt) {
+    headers['x-board-updated-at'] = updatedAt;
+  }
+  return NextResponse.json(data, { status, headers });
+}
+
 export function errorResponse(
   status: number,
   error: string,

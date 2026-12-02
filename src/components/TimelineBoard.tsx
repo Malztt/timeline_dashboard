@@ -1,6 +1,13 @@
 'use client';
 
-import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import {
   closestCenter,
   DndContext,
@@ -26,7 +33,6 @@ import {
 import {
   DEFAULT_TITLE_BOX,
   type BoardSettings,
-  type ItemType,
   type ProjectWithItems,
   type TextAlign,
   type TimelineItem,
@@ -40,7 +46,7 @@ import { EventCardContent } from './EventCard';
 import { FloatingTitleBox } from './FloatingTitleBox';
 import { FooterNotes } from './FooterNotes';
 import { ProjectRow } from './ProjectRow';
-import type { DensityMode, ViewMode } from './Toolbar';
+import type { ViewMode } from './Toolbar';
 import {
   PAPER_METRICS,
   buildMonthGridTemplate,
@@ -63,14 +69,12 @@ interface TimelineBoardProps {
   board: BoardSettings;
   projects: ProjectWithItems[];
   viewMode: ViewMode;
-  densityMode: DensityMode;
   columnWidthMode: ColumnWidthMode;
   paperSize: PaperSize;
   printLayoutMode: PrintLayoutMode;
   isPrinting: boolean;
   hasCopiedItem: boolean;
   searchQuery: string;
-  typeFilter: ItemType | 'all';
   projectFilter: string;
   onFitMetricsChange: (metrics: { fitScale: number; pageCount: number }) => void;
   onRegisterExportTargets?: (getter: () => HTMLElement[]) => void;
@@ -127,14 +131,18 @@ const gridCollisionDetection: CollisionDetection = (args) => {
  * Rough initial height estimate (in px at 1542px compact A3 width) used only
  * before actual DOM row heights are measured on first layout pass.
  */
-function estimateCompactRowHeight(entry: FilteredProjectEntry): number {
-  const counts = new Array<number>(12).fill(0);
+function estimateCompactRowHeight(
+  entry: FilteredProjectEntry,
+  monthCount: number
+): number {
+  const safeCount = Math.max(1, monthCount);
+  const counts = new Array<number>(safeCount).fill(0);
   let hasSpan = false;
   for (const item of entry.visibleItems) {
     if (item.endMonth > item.startMonth) {
       hasSpan = true;
     } else {
-      const m = Math.min(12, Math.max(1, item.startMonth)) - 1;
+      const m = Math.min(safeCount, Math.max(1, item.startMonth)) - 1;
       counts[m] += 1;
     }
   }
@@ -255,7 +263,6 @@ export function TimelineBoard({
   isPrinting,
   hasCopiedItem,
   searchQuery,
-  typeFilter,
   projectFilter,
   onFitMetricsChange,
   onRegisterExportTargets,
@@ -321,7 +328,6 @@ export function TimelineBoard({
       .map((project) => {
         const projectTitleMatches = q ? project.title.toLowerCase().includes(q) : false;
         const visibleItems = project.items.filter((item) => {
-          if (typeFilter !== 'all' && item.type !== typeFilter) return false;
           if (!q) return true;
           if (projectTitleMatches) return true;
           return (
@@ -332,15 +338,22 @@ export function TimelineBoard({
         return { project, visibleItems };
       })
       .filter(({ project, visibleItems }) => {
-        if (!q && typeFilter === 'all') return true;
-        if (q && project.title.toLowerCase().includes(q) && typeFilter === 'all') {
+        if (!q) return true;
+        if (project.title.toLowerCase().includes(q)) {
           return true;
         }
         return visibleItems.length > 0;
       });
-  }, [projects, searchQuery, typeFilter, projectFilter]);
+  }, [projects, searchQuery, projectFilter]);
 
-  // Compute shared 12-month CSS Grid template (auto-fit by longest text or equal)
+  const handleChangeNotes = useCallback(
+    (nextNotes: string[]) => onUpdateBoard({ notes: nextNotes }),
+    [onUpdateBoard]
+  );
+
+  const monthCount = Math.max(1, board.months.length);
+
+  // Compute shared dynamic month CSS Grid template (auto-fit by longest text or equal)
   const monthGridTemplate = useMemo(() => {
     const weights = computeMonthColumnWeights(
       filteredProjects,
@@ -392,7 +405,8 @@ export function TimelineBoard({
     for (let i = 0; i < filteredProjects.length; i++) {
       const entry = filteredProjects[i];
       const rowH =
-        measuredRowHeights[entry.project.id] ?? estimateCompactRowHeight(entry);
+        measuredRowHeights[entry.project.id] ??
+        estimateCompactRowHeight(entry, monthCount);
       const isLast = i === filteredProjects.length - 1;
       const neededWithFooter = rowH + (isLast ? measuredFooterHeight : 0);
 
@@ -414,6 +428,7 @@ export function TimelineBoard({
     measuredHeaderHeight,
     measuredFooterHeight,
     paper.safeHeightPx,
+    monthCount,
   ]);
 
   const effectiveBreakIndices = isAutoBreakMode
@@ -857,7 +872,7 @@ export function TimelineBoard({
     }
 
     const duration = Math.max(0, activeItem.endMonth - activeItem.startMonth);
-    const targetEndMonth = Math.min(12, targetStartMonth + duration);
+    const targetEndMonth = Math.min(monthCount, targetStartMonth + duration);
 
     if (
       activeItem.projectId === targetProjectId &&
@@ -1134,6 +1149,7 @@ export function TimelineBoard({
                             project={project}
                             visibleItems={visibleItems}
                             monthGridTemplate={monthGridTemplate}
+                            monthCount={monthCount}
                             index={realIndex}
                             totalProjects={projects.length}
                             compact={true}
@@ -1336,6 +1352,7 @@ export function TimelineBoard({
                               project={project}
                               visibleItems={visibleItems}
                               monthGridTemplate={monthGridTemplate}
+                              monthCount={monthCount}
                               index={realIndex}
                               totalProjects={projects.length}
                               compact={true}
@@ -1447,6 +1464,7 @@ export function TimelineBoard({
                         project={project}
                         visibleItems={visibleItems}
                         monthGridTemplate={monthGridTemplate}
+                        monthCount={monthCount}
                         index={realIndex}
                         totalProjects={projects.length}
                         compact={false}
@@ -1477,7 +1495,7 @@ export function TimelineBoard({
                 notes={board.notes}
                 compact={false}
                 readOnly={false}
-                onChangeNotes={(nextNotes) => onUpdateBoard({ notes: nextNotes })}
+                onChangeNotes={handleChangeNotes}
               />
 
               {/* Live Remote Drag Ghost Overlays (hidden during print) */}

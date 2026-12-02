@@ -28,12 +28,10 @@ import type {
 } from './ui-utils';
 
 export type ViewMode = 'edit' | 'preview';
-export type DensityMode = 'autofit' | 'normal';
 
 interface ToolbarProps {
   activeBoardId: string;
   viewMode: ViewMode;
-  densityMode: DensityMode;
   columnWidthMode: ColumnWidthMode;
   paperSize: PaperSize;
   printLayoutMode: PrintLayoutMode;
@@ -51,7 +49,6 @@ interface ToolbarProps {
   syncMode?: SyncConnectionMode;
   onlineUsers?: PresenceUser[];
   onChangeViewMode: (mode: ViewMode) => void;
-  onChangeDensityMode: (mode: DensityMode) => void;
   onChangeColumnWidthMode: (mode: ColumnWidthMode) => void;
   onChangePaperSize: (paper: PaperSize) => void;
   onChangePrintLayoutMode: (mode: PrintLayoutMode) => void;

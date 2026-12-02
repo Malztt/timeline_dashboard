@@ -322,8 +322,10 @@ export function useRealtimeSync({
     };
   }, [hasPusherEnv, pusherKey, pusherCluster]);
 
-  // Prune stale remote drag ghosts automatically
+  // Prune stale remote drag ghosts only while at least one remote drag is active
+  const hasRemoteDrags = Object.keys(remoteDragMap).length > 0;
   useEffect(() => {
+    if (!hasRemoteDrags) return;
     const timer = window.setInterval(() => {
       const now = Date.now();
       setRemoteDragMap((prev) => {
@@ -340,7 +342,7 @@ export function useRealtimeSync({
       });
     }, 1000);
     return () => window.clearInterval(timer);
-  }, []);
+  }, [hasRemoteDrags]);
 
   // Lightweight Smart Polling fallback (active when Pusher is not connected)
   const checkVersionOnce = useCallback(async () => {

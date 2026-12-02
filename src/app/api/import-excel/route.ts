@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { replaceAllBoardData } from '@/lib/db';
 import { parseTimelineExcel } from '@/lib/excel';
-import { errorResponse } from '@/lib/http';
+import { errorResponse, jsonWithBoardVersion } from '@/lib/http';
 import { notifyBoardUpdated, readBoardIdFromRequest } from '@/lib/realtime-server';
 
 export const runtime = 'nodejs';
@@ -70,7 +70,7 @@ export async function POST(request: Request): Promise<NextResponse> {
       boardData.board.updatedAt,
       boardData.board.id
     );
-    return NextResponse.json(boardData, { status: 200 });
+    return jsonWithBoardVersion(boardData, boardData.board.updatedAt, 200);
   } catch (err) {
     const details = err instanceof Error ? err.message : 'Failed to parse .xlsx file.';
     return errorResponse(400, 'Failed to import Excel file', details);

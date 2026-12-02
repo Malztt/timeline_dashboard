@@ -31,6 +31,7 @@ import {
 interface MonthCellProps {
   projectId: string;
   month: number;
+  maxMonth: number;
   items: TimelineItem[];
   topClearancePx: number;
   compact: boolean;
@@ -46,9 +47,10 @@ interface MonthCellProps {
   onDeleteItem: (item: TimelineItem) => void;
 }
 
-function MonthCell({
+const MonthCell = React.memo(function MonthCell({
   projectId,
   month,
+  maxMonth,
   items,
   topClearancePx,
   compact,
@@ -98,6 +100,7 @@ function MonthCell({
             key={item.id}
             item={item}
             compact={compact}
+            maxMonth={maxMonth}
             readOnly={readOnly}
             onEdit={onEditItem}
             onResizeSpan={onResizeSpan}
@@ -141,7 +144,7 @@ function MonthCell({
       )}
     </div>
   );
-}
+});
 
 /**
  * Packs multi-month spanning items into minimal non-overlapping track rows
@@ -179,6 +182,7 @@ interface ProjectRowProps {
   project: ProjectWithItems;
   visibleItems: TimelineItem[];
   monthGridTemplate: string;
+  monthCount?: number;
   index: number;
   totalProjects: number;
   compact: boolean;
@@ -200,12 +204,11 @@ interface ProjectRowProps {
   onDeleteItem: (item: TimelineItem) => void;
 }
 
-const MONTHS_1_TO_12 = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
-
-export function ProjectRow({
+export const ProjectRow = React.memo(function ProjectRow({
   project,
   visibleItems,
   monthGridTemplate,
+  monthCount = 12,
   index,
   totalProjects,
   compact,
@@ -226,6 +229,12 @@ export function ProjectRow({
   onCopyItem,
   onDeleteItem,
 }: ProjectRowProps) {
+  const safeMonthCount = Math.max(1, monthCount);
+  const monthNumbers = useMemo(
+    () => Array.from({ length: safeMonthCount }, (_, i) => i + 1),
+    [safeMonthCount]
+  );
+
   const contrastText = getContrastTextColor(project.color);
   const laneBg = getSwimlaneTint(project.color, 0.28);
 
@@ -235,28 +244,30 @@ export function ProjectRow({
   const { spanningRows, singleByMonth, maxTrackDepthByMonth } = useMemo(() => {
     const spanning: TimelineItem[] = [];
     const byMonth: Record<number, TimelineItem[]> = {};
-    for (const m of MONTHS_1_TO_12) byMonth[m] = [];
+    for (const m of monthNumbers) byMonth[m] = [];
 
     for (const item of visibleItems) {
       if (item.endMonth > item.startMonth) {
         spanning.push(item);
       } else {
-        const m = Math.min(12, Math.max(1, item.startMonth));
+        const m = Math.min(safeMonthCount, Math.max(1, item.startMonth));
         byMonth[m].push(item);
       }
     }
 
-    for (const m of MONTHS_1_TO_12) {
+    for (const m of monthNumbers) {
       byMonth[m].sort((a, b) => a.sortOrder - b.sortOrder);
     }
 
     const packed = packSpanningRows(spanning);
     const depthByMonth: Record<number, number> = {};
-    for (const m of MONTHS_1_TO_12) depthByMonth[m] = 0;
+    for (const m of monthNumbers) depthByMonth[m] = 0;
 
     packed.forEach((rowItems, rowIdx) => {
       for (const item of rowItems) {
-        for (let m = item.startMonth; m <= item.endMonth; m++) {
+        const clampedStart = Math.min(safeMonthCount, Math.max(1, item.startMonth));
+        const clampedEnd = Math.min(safeMonthCount, Math.max(clampedStart, item.endMonth));
+        for (let m = clampedStart; m <= clampedEnd; m++) {
           if (rowIdx + 1 > depthByMonth[m]) {
             depthByMonth[m] = rowIdx + 1;
           }
@@ -269,7 +280,7 @@ export function ProjectRow({
       singleByMonth: byMonth,
       maxTrackDepthByMonth: depthByMonth,
     };
-  }, [visibleItems]);
+  }, [visibleItems, monthNumbers, safeMonthCount]);
 
   // Measure actual rendered heights of floating spanning track rows
   // so underlying month cells reserve exact top clearance with zero collision.
@@ -296,7 +307,7 @@ export function ProjectRow({
     };
 
     measure();
-  }, [spanningRows, compact]);
+  }, [spanningRows, compact, monthGridTemplate]);
 
   const fallbackTrackHeight = compact ? 28 : 40;
   const trackGapPx = compact ? 2 : 4;
@@ -460,22 +471,23 @@ export function ProjectRow({
         )}
       </div>
 
-      {/* Uniform 12-Month Grid Area (85%) with Floating Spanning Overlay */}
+      {/* Uniform Month Grid Area (85%) with Floating Spanning Overlay */}
       <div
         className="relative w-[85%] shrink-0"
         style={{ backgroundColor: laneBg }}
       >
-        {/* Continuous 12-column month grid (full-height vertical borders) */}
+        {/* Continuous month grid (full-height vertical borders) */}
         <div
           className="grid h-full"
           style={{ gridTemplateColumns: monthGridTemplate }}
         >
-          {MONTHS_1_TO_12.map((m) => (
+          {monthNumbers.map((m) => (
             <MonthCell
               key={m}
               projectId={project.id}
               month={m}
-              items={singleByMonth[m]}
+              maxMonth={safeMonthCount}
+              items={singleByMonth[m] ?? []}
               topClearancePx={getMonthTopClearance(m)}
               compact={compact}
               readOnly={readOnly}
@@ -508,30 +520,35 @@ export function ProjectRow({
                 className="grid items-start"
                 style={{ gridTemplateColumns: monthGridTemplate }}
               >
-                {rowItems.map((item) => (
-                  <div
-                    key={item.id}
-                    style={{
-                      gridColumn: `${item.startMonth} / ${item.endMonth + 1}`,
-                    }}
-                    className={`pointer-events-auto ${
-                      compact ? 'px-[3px]' : 'px-1.5'
-                    }`}
-                  >
-                    <SpanningEventCard
-                      item={item}
-                      compact={compact}
-                      readOnly={readOnly}
-                      spanning
-                      onEdit={onEditItem}
-                      onResizeSpan={onResizeSpan}
-                      onUpdateAlign={onUpdateItemAlign}
-                      onDuplicate={onDuplicateItem}
-                      onCopy={onCopyItem}
-                      onDelete={onDeleteItem}
-                    />
-                  </div>
-                ))}
+                {rowItems.map((item) => {
+                  const clampedStart = Math.min(safeMonthCount, Math.max(1, item.startMonth));
+                  const clampedEnd = Math.min(safeMonthCount, Math.max(clampedStart, item.endMonth));
+                  return (
+                    <div
+                      key={item.id}
+                      style={{
+                        gridColumn: `${clampedStart} / ${clampedEnd + 1}`,
+                      }}
+                      className={`pointer-events-auto ${
+                        compact ? 'px-[3px]' : 'px-1.5'
+                      }`}
+                    >
+                      <SpanningEventCard
+                        item={item}
+                        compact={compact}
+                        maxMonth={safeMonthCount}
+                        readOnly={readOnly}
+                        spanning
+                        onEdit={onEditItem}
+                        onResizeSpan={onResizeSpan}
+                        onUpdateAlign={onUpdateItemAlign}
+                        onDuplicate={onDuplicateItem}
+                        onCopy={onCopyItem}
+                        onDelete={onDeleteItem}
+                      />
+                    </div>
+                  );
+                })}
               </div>
             ))}
           </div>
@@ -539,4 +556,4 @@ export function ProjectRow({
       </div>
     </div>
   );
-}
+});

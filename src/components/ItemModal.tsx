@@ -89,7 +89,8 @@ export function ItemModal({
       }
     } else {
       setProjectId(defaultProjectId || projects[0]?.id || '');
-      const m = Math.min(12, Math.max(1, defaultMonth || 1));
+      const maxMonth = Math.max(1, months.length);
+      const m = Math.min(maxMonth, Math.max(1, defaultMonth || 1));
       setStartMonth(m);
       setEndMonth(m);
       setDateLabel('');
@@ -100,7 +101,7 @@ export function ItemModal({
       setCustomColor('#E0F2FE');
     }
     setError(null);
-  }, [open, item, defaultProjectId, defaultMonth, projects]);
+  }, [open, item, defaultProjectId, defaultMonth, projects, months.length]);
 
   useEffect(() => {
     if (!open) return;

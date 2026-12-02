@@ -2,10 +2,11 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  ArrowLeft,
   Check,
   CopyPlus,
   FilePlus2,
-  LayoutGrid,
+  Home,
   Pencil,
   Plus,
   Sparkles,
@@ -18,6 +19,7 @@ interface TimelineTabsBarProps {
   boards: BoardSummary[];
   activeBoardId: string;
   busy?: boolean;
+  onGoHome: () => void;
   onSelectBoard: (boardId: string) => void;
   onCreateBlankBoard: () => void;
   onCopyBoard: (sourceBoard: BoardSummary) => void;
@@ -30,6 +32,7 @@ export function TimelineTabsBar({
   boards,
   activeBoardId,
   busy = false,
+  onGoHome,
   onSelectBoard,
   onCreateBlankBoard,
   onCopyBoard,
@@ -75,9 +78,19 @@ export function TimelineTabsBar({
   return (
     <div className="no-print print:hidden relative z-40 bg-slate-100 border-b border-slate-200">
       <div className="max-w-[1920px] mx-auto px-3 sm:px-4 pt-1.5 flex items-end gap-1">
-        <div className="inline-flex items-center gap-1 text-[11px] font-bold text-slate-500 px-2 pb-1.5 shrink-0 select-none">
-          <LayoutGrid className="w-3.5 h-3.5 text-slate-400" />
-          หน้า Timeline
+        <div className="flex items-center gap-1.5 pb-1 pr-2 mr-1 border-r border-slate-300 shrink-0">
+          <button
+            type="button"
+            disabled={busy}
+            onClick={onGoHome}
+            data-go-home="true"
+            className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white hover:bg-sky-50 hover:border-sky-300 hover:text-sky-800 disabled:opacity-50 px-2.5 py-1 text-xs font-semibold text-slate-700 shadow-2xs transition-colors"
+            title="กลับไปหน้าหลักเลือก Timeline"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" />
+            <Home className="w-3.5 h-3.5" />
+            หน้าหลัก
+          </button>
         </div>
 
         {/* Timeline Tabs (horizontally scrollable without clipping dropdown) */}
@@ -250,7 +263,7 @@ export function TimelineTabsBar({
                     สร้างหน้าว่างใหม่
                   </div>
                   <div className="text-[11px] text-slate-500">
-                    เริ่มตาราง Timeline เปล่าพร้อม 1 โครงการเริ่มต้น
+                    เลือกช่วงเดือน–ปี พ.ศ. แล้วรันชื่อคอลัมน์อัตโนมัติ
                   </div>
                 </div>
               </button>

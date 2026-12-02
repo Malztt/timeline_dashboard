@@ -1,6 +1,11 @@
 import { NextResponse } from 'next/server';
 import { deleteProject, updateProject } from '@/lib/db';
-import { errorResponse, handleRouteError, parseJsonBody } from '@/lib/http';
+import {
+  errorResponse,
+  handleRouteError,
+  jsonWithBoardVersion,
+  parseJsonBody,
+} from '@/lib/http';
 import { notifyBoardUpdated, readBoardIdFromRequest } from '@/lib/realtime-server';
 import { validateUpdateProject } from '@/lib/validation';
 
@@ -26,9 +31,13 @@ export async function PATCH(
 
   try {
     const boardId = readBoardIdFromRequest(request);
-    const project = await updateProject(id, validation.data, boardId);
-    await notifyBoardUpdated(request, 'project:update', undefined, boardId);
-    return NextResponse.json({ project }, { status: 200 });
+    const { project, boardUpdatedAt } = await updateProject(
+      id,
+      validation.data,
+      boardId
+    );
+    await notifyBoardUpdated(request, 'project:update', boardUpdatedAt, boardId);
+    return jsonWithBoardVersion({ project }, boardUpdatedAt, 200);
   } catch (err) {
     return handleRouteError(err);
   }
@@ -41,9 +50,9 @@ export async function DELETE(
   const { id } = await context.params;
   try {
     const boardId = readBoardIdFromRequest(request);
-    const deletedId = await deleteProject(id, boardId);
-    await notifyBoardUpdated(request, 'project:delete', undefined, boardId);
-    return NextResponse.json({ deletedId }, { status: 200 });
+    const { deletedId, boardUpdatedAt } = await deleteProject(id, boardId);
+    await notifyBoardUpdated(request, 'project:delete', boardUpdatedAt, boardId);
+    return jsonWithBoardVersion({ deletedId }, boardUpdatedAt, 200);
   } catch (err) {
     return handleRouteError(err);
   }

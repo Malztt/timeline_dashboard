@@ -438,16 +438,21 @@ export async function buildTimelineExcel(
     };
   }
 
-  // 13 columns total (A..M): Project column + 12 uniform months (no ข้อมูล ณ column)
+  const monthLabels =
+    data.board.months.length > 0 ? data.board.months : DEFAULT_MONTHS;
+  const monthCount = Math.max(1, monthLabels.length);
+  const totalCols = monthCount + 1;
+
+  // Dynamic columns (Project column + monthCount uniform months)
   ws.columns = [
     { width: 34 }, // A: Project
-    ...Array.from({ length: 12 }, () => ({ width: 18 })), // B..M: 12 uniform months
+    ...Array.from({ length: monthCount }, () => ({ width: 18 })),
   ];
 
-  // Row 1: Header (13 columns A..M)
+  // Row 1: Header (totalCols columns)
   const headerValues = [
     data.board.leftHeader || 'Timeline',
-    ...data.board.months.slice(0, 12),
+    ...monthLabels,
   ];
   const headerRow = ws.getRow(1);
   headerRow.height = 24;
@@ -486,10 +491,11 @@ export async function buildTimelineExcel(
       .sort((a, b) => a.startMonth - b.startMonth || a.sortOrder - b.sortOrder);
 
     const singleByMonth = new Map<number, typeof project.items>();
-    for (let m = 1; m <= 12; m++) {
+    for (let m = 1; m <= monthCount; m++) {
       singleByMonth.set(m, []);
     }
     for (const item of project.items) {
+      if (item.startMonth < 1 || item.startMonth > monthCount) continue;
       if (item.endMonth === item.startMonth) {
         singleByMonth.get(item.startMonth)?.push(item);
       }
@@ -529,11 +535,11 @@ export async function buildTimelineExcel(
       ? 'FFFFFFFF'
       : 'FF000000';
 
-    // Pre-fill every cell in the project block (columns 1..13) with project background color
+    // Pre-fill every cell in the project block (columns 1..totalCols) with project background color
     for (let r = blockStartRow; r <= blockEndRow; r++) {
       const row = ws.getRow(r);
       row.height = 34;
-      for (let c = 1; c <= 13; c++) {
+      for (let c = 1; c <= totalCols; c++) {
         const cell = row.getCell(c);
         cell.fill = {
           type: 'pattern',
@@ -657,12 +663,14 @@ export async function buildTimelineExcel(
     spanningLanes.forEach((lane, laneIdx) => {
       const rowIdx = blockStartRow + laneIdx;
       for (const item of lane) {
-        writeCardCell(rowIdx, item.startMonth + 1, item.endMonth + 1, item);
+        if (item.startMonth < 1 || item.startMonth > monthCount) continue;
+        const clampedEnd = Math.min(monthCount, item.endMonth);
+        writeCardCell(rowIdx, item.startMonth + 1, clampedEnd + 1, item);
       }
     });
 
     const singleStartRow = blockStartRow + spanningLanes.length;
-    for (let m = 1; m <= 12; m++) {
+    for (let m = 1; m <= monthCount; m++) {
       const monthItems = singleByMonth.get(m) ?? [];
       monthItems.forEach((item, idx) => {
         writeCardCell(singleStartRow + idx, m + 1, m + 1, item);
@@ -672,13 +680,13 @@ export async function buildTimelineExcel(
     currentRow = blockEndRow + 1;
   }
 
-  // Blank separator row + footer notes merged across 13 columns (A..M)
+  // Blank separator row + footer notes merged across totalCols
   if (data.board.notes.length > 0) {
     currentRow += 1;
     for (const note of data.board.notes) {
       const noteRow = ws.getRow(currentRow);
       noteRow.height = 19;
-      ws.mergeCells(currentRow, 1, currentRow, 13);
+      ws.mergeCells(currentRow, 1, currentRow, totalCols);
       const cell = noteRow.getCell(1);
       cell.value = note;
       cell.font = {

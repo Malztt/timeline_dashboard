@@ -1,6 +1,11 @@
 import { NextResponse } from 'next/server';
 import { updateAllProjectsVerticalAlign } from '@/lib/db';
-import { errorResponse, handleRouteError, parseJsonBody } from '@/lib/http';
+import {
+  errorResponse,
+  handleRouteError,
+  jsonWithBoardVersion,
+  parseJsonBody,
+} from '@/lib/http';
 import { notifyBoardUpdated, readBoardIdFromRequest } from '@/lib/realtime-server';
 import { validateBulkAlign } from '@/lib/validation';
 
@@ -18,12 +23,12 @@ export async function PATCH(request: Request): Promise<NextResponse> {
 
   try {
     const boardId = readBoardIdFromRequest(request);
-    const verticalAlign = await updateAllProjectsVerticalAlign(
+    const { verticalAlign, boardUpdatedAt } = await updateAllProjectsVerticalAlign(
       validation.data.verticalAlign,
       boardId
     );
-    await notifyBoardUpdated(request, 'project:align', undefined, boardId);
-    return NextResponse.json({ verticalAlign }, { status: 200 });
+    await notifyBoardUpdated(request, 'project:align', boardUpdatedAt, boardId);
+    return jsonWithBoardVersion({ verticalAlign }, boardUpdatedAt, 200);
   } catch (err) {
     return handleRouteError(err);
   }

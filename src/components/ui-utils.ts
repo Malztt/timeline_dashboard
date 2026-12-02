@@ -70,7 +70,7 @@ export function visualThaiLength(text: string): number {
 }
 
 /**
- * Computes relative CSS Grid `fr` weights for the 12 fiscal month columns.
+ * Computes relative CSS Grid `fr` weights for dynamic month columns (1..24).
  * In `'auto'` mode, each column adapts to the longest line of its single-month cards
  * (with a slim width for empty months and a slight boost for dense columns).
  */
@@ -79,13 +79,14 @@ export function computeMonthColumnWeights(
   months: string[],
   mode: ColumnWidthMode
 ): number[] {
+  const monthCount = Math.max(1, months.length);
   if (mode === 'equal') {
-    return Array.from({ length: 12 }, () => 1);
+    return Array.from({ length: monthCount }, () => 1);
   }
 
   const weights: number[] = [];
 
-  for (let m = 1; m <= 12; m++) {
+  for (let m = 1; m <= monthCount; m++) {
     let longestLine = visualThaiLength(months[m - 1] ?? '');
     let cardCount = 0;
 
@@ -190,7 +191,7 @@ export function parseCellDroppableId(
   const parts = id.split('::');
   if (parts.length !== 3) return null;
   const month = Number(parts[2]);
-  if (!Number.isInteger(month) || month < 1 || month > 12) return null;
+  if (!Number.isInteger(month) || month < 1 || month > 24) return null;
   return { projectId: parts[1], month };
 }
 

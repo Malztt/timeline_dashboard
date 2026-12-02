@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
+  ArrowLeft,
   CheckCircle2,
   FolderPlus,
   RefreshCw,
@@ -22,18 +23,19 @@ import {
   type VerticalAlign,
 } from '@/types/timeline';
 import type { BoardUpdatedEvent } from '@/types/realtime';
+import {
+  CreateBoardModal,
+  type CreateBoardMode,
+} from '@/components/CreateBoardModal';
 import { ItemModal, type ItemFormPayload } from '@/components/ItemModal';
 import { ProjectModal } from '@/components/ProjectModal';
 import {
   TimelineBoard,
   type MoveItemRequest,
 } from '@/components/TimelineBoard';
+import { TimelineHub } from '@/components/TimelineHub';
 import { TimelineTabsBar } from '@/components/TimelineTabsBar';
-import {
-  Toolbar,
-  type DensityMode,
-  type ViewMode,
-} from '@/components/Toolbar';
+import { Toolbar, type ViewMode } from '@/components/Toolbar';
 import type {
   ColumnWidthMode,
   PaperSize,
@@ -41,6 +43,8 @@ import type {
 } from '@/components/ui-utils';
 import { exportSheetsToPdf } from '@/lib/pdf-client';
 import { useRealtimeSync } from '@/hooks/useRealtimeSync';
+
+type AppView = 'hub' | 'board';
 
 interface ToastMessage {
   id: number;
@@ -107,7 +111,6 @@ function applyOptimisticMove(
     const withoutMoved = project.items.filter((i) => i.id !== req.itemId);
 
     if (project.id !== req.targetProjectId) {
-      // Re-index source bucket if item was removed from this project
       if (project.id === movedItem!.projectId) {
         return {
           ...project,
@@ -120,7 +123,6 @@ function applyOptimisticMove(
       return project;
     }
 
-    // Destination project
     const isSingle = updatedItem.startMonth === updatedItem.endMonth;
     if (!isSingle) {
       return {
@@ -183,17 +185,21 @@ function reindexSingleMonthBucket(
 }
 
 export default function TimelineDashboardPage() {
+  // Navigation view: Landing Page Hub ('/') vs Table View ('/?board=<id>')
+  const [view, setView] = useState<AppView>('hub');
+  const [hubLoading, setHubLoading] = useState(true);
+
   const [boards, setBoards] = useState<BoardSummary[]>([]);
   const [activeBoardId, setActiveBoardId] = useState<string>(DEFAULT_BOARD_ID);
   const [tabBusy, setTabBusy] = useState(false);
   const [board, setBoard] = useState<BoardSettings | null>(null);
   const [projects, setProjects] = useState<ProjectWithItems[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false);
+  const [switchingBoard, setSwitchingBoard] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
 
   // View & Print state
   const [viewMode, setViewMode] = useState<ViewMode>('edit');
-  const [densityMode, setDensityMode] = useState<DensityMode>('autofit');
   const [columnWidthMode, setColumnWidthMode] = useState<ColumnWidthMode>('auto');
   const [paperSize, setPaperSize] = useState<PaperSize>('a3');
   const [printLayoutMode, setPrintLayoutMode] = useState<PrintLayoutMode>('fit1');
@@ -214,6 +220,7 @@ export default function TimelineDashboardPage() {
   const [projectFilter, setProjectFilter] = useState('all');
 
   // Modals & busy flags
+  const [createBoardModalOpen, setCreateBoardModalOpen] = useState(false);
   const [projectModalOpen, setProjectModalOpen] = useState(false);
   const [editingProject, setEditingProject] = useState<ProjectWithItems | null>(null);
   const [itemModalOpen, setItemModalOpen] = useState(false);
@@ -243,30 +250,75 @@ export default function TimelineDashboardPage() {
     }, 3600);
   }, []);
 
-  // Real-time sync state & guards to avoid interrupting active drags or in-flight mutations
+  // Stable refs for mutation callbacks and realtime guards
+  const viewRef = useRef<AppView>('hub');
   const activeBoardIdRef = useRef<string>(DEFAULT_BOARD_ID);
+  const boardRef = useRef<BoardSettings | null>(null);
+  const projectsRef = useRef<ProjectWithItems[]>([]);
+  const boardsRef = useRef<BoardSummary[]>([]);
+  const copiedItemRef = useRef<TimelineItem | null>(null);
+  const projectFilterRef = useRef<string>('all');
+
   const isLocalDraggingRef = useRef(false);
   const inFlightMutationsRef = useRef(0);
   const pendingRemoteRefreshRef = useRef(false);
   const clientIdRef = useRef<string>('');
   const refreshInProgressRef = useRef(false);
 
-  const syncUrlBoardParam = useCallback((id: string) => {
-    if (typeof window === 'undefined') return;
-    try {
-      const url = new URL(window.location.href);
-      if (id === DEFAULT_BOARD_ID) {
-        url.searchParams.delete('board');
-      } else {
-        url.searchParams.set('board', id);
-      }
-      window.history.replaceState({}, '', url.toString());
-    } catch {
-      // ignore history errors
-    }
-  }, []);
+  useEffect(() => {
+    viewRef.current = view;
+  }, [view]);
 
-  const fetchBoardsList = useCallback(async (): Promise<BoardSummary[]> => {
+  useEffect(() => {
+    boardRef.current = board;
+  }, [board]);
+
+  useEffect(() => {
+    projectsRef.current = projects;
+  }, [projects]);
+
+  useEffect(() => {
+    boardsRef.current = boards;
+  }, [boards]);
+
+  useEffect(() => {
+    copiedItemRef.current = copiedItem;
+  }, [copiedItem]);
+
+  useEffect(() => {
+    projectFilterRef.current = projectFilter;
+  }, [projectFilter]);
+
+  /**
+   * Updates the browser URL for Hub ('/') or Table ('/?board=<id>').
+   * Always retains '?board=default' in Table View so reload stays in the table.
+   */
+  const syncUrl = useCallback(
+    (target: { view: 'hub' } | { view: 'board'; boardId: string }, mode: 'push' | 'replace' = 'push') => {
+      if (typeof window === 'undefined') return;
+      try {
+        const url = new URL(window.location.href);
+        if (target.view === 'hub') {
+          url.searchParams.delete('board');
+        } else {
+          url.searchParams.set('board', target.boardId);
+        }
+        const nextHref = url.toString();
+        if (nextHref === window.location.href) return;
+        if (mode === 'push') {
+          window.history.pushState(target, '', nextHref);
+        } else {
+          window.history.replaceState(target, '', nextHref);
+        }
+      } catch {
+        // ignore history errors
+      }
+    },
+    []
+  );
+
+  const fetchBoardsList = useCallback(async (showSpinner = false): Promise<BoardSummary[]> => {
+    if (showSpinner) setHubLoading(true);
     try {
       const res = await fetch('/api/boards', { cache: 'no-store' });
       if (!res.ok) return [];
@@ -276,20 +328,30 @@ export default function TimelineDashboardPage() {
       return list;
     } catch {
       return [];
+    } finally {
+      if (showSpinner) setHubLoading(false);
     }
   }, []);
 
   const fetchBoard = useCallback(
-    async (requestedBoardId?: string) => {
+    async (
+      requestedBoardId?: string,
+      options?: { isSwitch?: boolean; urlMode?: 'push' | 'replace' | 'none' }
+    ) => {
       const targetId = requestedBoardId ?? activeBoardIdRef.current;
-      setLoading(true);
+      const isSwitch = Boolean(options?.isSwitch && boardRef.current !== null);
+      if (isSwitch) {
+        setSwitchingBoard(true);
+      } else {
+        setLoading(true);
+      }
       setLoadError(null);
       try {
         const [boardRes, boardsList] = await Promise.all([
           fetch(`/api/board?boardId=${encodeURIComponent(targetId)}`, {
             cache: 'no-store',
           }),
-          fetchBoardsList(),
+          fetchBoardsList(false),
         ]);
         if (!boardRes.ok) {
           throw new Error(
@@ -302,8 +364,22 @@ export default function TimelineDashboardPage() {
         setActiveBoardId(resolvedId);
         setBoard(data.board);
         setProjects(data.projects);
-        syncUrlBoardParam(resolvedId);
+        if (options?.urlMode !== 'none') {
+          syncUrl(
+            { view: 'board', boardId: resolvedId },
+            options?.urlMode ?? 'replace'
+          );
+        }
         if (boardsList.length === 0) {
+          const nonEmptyMonths = data.board.months
+            .map((m) => m.trim())
+            .filter(Boolean);
+          const monthRange =
+            nonEmptyMonths.length === 0
+              ? ''
+              : nonEmptyMonths.length === 1
+                ? nonEmptyMonths[0]
+                : `${nonEmptyMonths[0]} – ${nonEmptyMonths[nonEmptyMonths.length - 1]}`;
           setBoards([
             {
               id: resolvedId,
@@ -311,6 +387,13 @@ export default function TimelineDashboardPage() {
               title: data.board.title,
               sortOrder: 0,
               updatedAt: data.board.updatedAt,
+              projectCount: data.projects.length,
+              itemCount: data.projects.reduce((sum, p) => sum + p.items.length, 0),
+              previewColors: data.projects
+                .map((p) => p.color)
+                .filter(Boolean)
+                .slice(0, 6),
+              monthRange,
             },
           ]);
         }
@@ -320,24 +403,73 @@ export default function TimelineDashboardPage() {
         );
       } finally {
         setLoading(false);
+        setSwitchingBoard(false);
       }
     },
-    [fetchBoardsList, syncUrlBoardParam]
+    [fetchBoardsList, syncUrl]
   );
 
+  // Initial route hydration: '/' -> Hub View; '/?board=<id>' -> Table View
   useEffect(() => {
-    let initialId = DEFAULT_BOARD_ID;
-    if (typeof window !== 'undefined') {
+    const params =
+      typeof window !== 'undefined'
+        ? new URLSearchParams(window.location.search)
+        : null;
+    const fromUrl = params?.get('board')?.trim();
+    if (fromUrl) {
+      viewRef.current = 'board';
+      setView('board');
+      setHubLoading(false);
+      activeBoardIdRef.current = fromUrl;
+      setActiveBoardId(fromUrl);
+      void fetchBoard(fromUrl, { isSwitch: false, urlMode: 'replace' });
+    } else {
+      viewRef.current = 'hub';
+      setView('hub');
+      void fetchBoardsList(true);
+    }
+  }, [fetchBoard, fetchBoardsList]);
+
+  // Browser Back / Forward navigation between Hub ('/') and Table ('/?board=<id>')
+  useEffect(() => {
+    const onPopState = () => {
       const params = new URLSearchParams(window.location.search);
       const fromUrl = params.get('board')?.trim();
-      if (fromUrl) initialId = fromUrl;
-    }
-    activeBoardIdRef.current = initialId;
-    setActiveBoardId(initialId);
-    void fetchBoard(initialId);
-  }, [fetchBoard]);
+      if (fromUrl) {
+        const wasInBoard = viewRef.current === 'board' && boardRef.current !== null;
+        viewRef.current = 'board';
+        setView('board');
+        setSearchQuery('');
+        setProjectFilter('all');
+        setCopiedItem(null);
+        activeBoardIdRef.current = fromUrl;
+        setActiveBoardId(fromUrl);
+        void fetchBoard(fromUrl, { isSwitch: wasInBoard, urlMode: 'none' });
+      } else {
+        viewRef.current = 'hub';
+        setView('hub');
+        setViewMode('edit');
+        setCopiedItem(null);
+        void fetchBoardsList(false);
+      }
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, [fetchBoard, fetchBoardsList]);
+
+  // Refresh Hub cards when browser tab regains focus while in Hub View
+  useEffect(() => {
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible' && viewRef.current === 'hub') {
+        void fetchBoardsList(false);
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => document.removeEventListener('visibilitychange', onVisibility);
+  }, [fetchBoardsList]);
 
   const refreshBoardSilently = useCallback(async (targetBoardId?: string) => {
+    if (viewRef.current !== 'board') return;
     const idToFetch = targetBoardId ?? activeBoardIdRef.current;
     if (refreshInProgressRef.current) {
       pendingRemoteRefreshRef.current = true;
@@ -351,8 +483,7 @@ export default function TimelineDashboardPage() {
       );
       if (!res.ok) return;
       const data = (await res.json()) as BoardResponse;
-      if (idToFetch !== activeBoardIdRef.current) return;
-      // Only apply if user hasn't started dragging while the fetch was in flight
+      if (idToFetch !== activeBoardIdRef.current || viewRef.current !== 'board') return;
       if (!isLocalDraggingRef.current && inFlightMutationsRef.current === 0) {
         setBoard(data.board);
         setProjects(data.projects);
@@ -368,6 +499,7 @@ export default function TimelineDashboardPage() {
 
   const flushPendingRemoteRefresh = useCallback(() => {
     if (
+      viewRef.current === 'board' &&
       pendingRemoteRefreshRef.current &&
       !isLocalDraggingRef.current &&
       inFlightMutationsRef.current === 0
@@ -380,8 +512,9 @@ export default function TimelineDashboardPage() {
   const handleRemoteBoardUpdated = useCallback(
     (event: BoardUpdatedEvent) => {
       if (event.reason.startsWith('boards:')) {
-        void fetchBoardsList().then((nextList) => {
+        void fetchBoardsList(false).then((nextList) => {
           if (
+            viewRef.current === 'board' &&
             event.reason === 'boards:delete' &&
             event.boardId === activeBoardIdRef.current &&
             nextList.length > 0
@@ -389,18 +522,21 @@ export default function TimelineDashboardPage() {
             const fallbackId = nextList[0].id;
             activeBoardIdRef.current = fallbackId;
             setActiveBoardId(fallbackId);
-            syncUrlBoardParam(fallbackId);
+            syncUrl({ view: 'board', boardId: fallbackId }, 'replace');
             void refreshBoardSilently(fallbackId);
           }
         });
-        if (event.reason !== 'boards:rename' || event.boardId !== activeBoardIdRef.current) {
+        if (
+          viewRef.current !== 'board' ||
+          event.reason !== 'boards:rename' ||
+          event.boardId !== activeBoardIdRef.current
+        ) {
           return;
         }
       }
 
-      if (event.boardId && event.boardId !== activeBoardIdRef.current) {
-        return;
-      }
+      if (viewRef.current !== 'board') return;
+      if (event.boardId && event.boardId !== activeBoardIdRef.current) return;
 
       if (isLocalDraggingRef.current || inFlightMutationsRef.current > 0) {
         pendingRemoteRefreshRef.current = true;
@@ -408,8 +544,19 @@ export default function TimelineDashboardPage() {
       }
       void refreshBoardSilently();
     },
-    [fetchBoardsList, refreshBoardSilently, syncUrlBoardParam]
+    [fetchBoardsList, refreshBoardSilently, syncUrl]
   );
+
+  const isRealtimePaused =
+    view !== 'board' ||
+    loading ||
+    switchingBoard ||
+    Boolean(loadError) ||
+    itemModalOpen ||
+    projectModalOpen ||
+    createBoardModalOpen ||
+    Boolean(confirmDialog) ||
+    tabBusy;
 
   const {
     clientId,
@@ -421,7 +568,7 @@ export default function TimelineDashboardPage() {
   } = useRealtimeSync({
     boardId: activeBoardId,
     boardUpdatedAt: board?.updatedAt ?? null,
-    isPaused: loading || Boolean(loadError),
+    isPaused: isRealtimePaused,
     onRemoteBoardUpdated: handleRemoteBoardUpdated,
   });
 
@@ -439,19 +586,34 @@ export default function TimelineDashboardPage() {
     [flushPendingRemoteRefresh]
   );
 
-  /** Wrapper for mutating API calls: attaches x-client-id + x-board-id and tracks in-flight mutations */
+  /**
+   * Wrapper for mutating API calls:
+   * - Attaches x-client-id + x-board-id
+   * - Reads x-board-updated-at response header to immediately sync local board.updatedAt
+   *   and eliminate self-echo polling reloads!
+   */
   const apiFetch = useCallback(
     async (input: string, init: RequestInit = {}): Promise<Response> => {
       const headers = new Headers(init.headers);
+      const sentBoardId = headers.get('x-board-id') ?? activeBoardIdRef.current;
       if (clientIdRef.current) {
         headers.set('x-client-id', clientIdRef.current);
       }
-      if (activeBoardIdRef.current && !headers.has('x-board-id')) {
-        headers.set('x-board-id', activeBoardIdRef.current);
+      if (sentBoardId && !headers.has('x-board-id')) {
+        headers.set('x-board-id', sentBoardId);
       }
       inFlightMutationsRef.current += 1;
       try {
-        return await fetch(input, { ...init, headers });
+        const res = await fetch(input, { ...init, headers });
+        const nextUpdatedAt = res.headers.get('x-board-updated-at');
+        if (nextUpdatedAt && sentBoardId === activeBoardIdRef.current) {
+          setBoard((prev) =>
+            prev && prev.id === sentBoardId
+              ? { ...prev, updatedAt: nextUpdatedAt }
+              : prev
+          );
+        }
+        return res;
       } finally {
         inFlightMutationsRef.current = Math.max(
           0,
@@ -465,27 +627,57 @@ export default function TimelineDashboardPage() {
     [flushPendingRemoteRefresh]
   );
 
-  // Multi-Timeline Tab Handlers
+  // Navigation Handlers (Hub <-> Table & Tab Switching)
+  const handleGoHome = useCallback(() => {
+    viewRef.current = 'hub';
+    setView('hub');
+    setViewMode('edit');
+    setCopiedItem(null);
+    syncUrl({ view: 'hub' }, 'push');
+    void fetchBoardsList(false);
+  }, [fetchBoardsList, syncUrl]);
+
+  const handleOpenBoardFromHub = useCallback(
+    async (boardId: string) => {
+      viewRef.current = 'board';
+      setView('board');
+      setViewMode('edit');
+      setSearchQuery('');
+      setProjectFilter('all');
+      setCopiedItem(null);
+      activeBoardIdRef.current = boardId;
+      setActiveBoardId(boardId);
+      syncUrl({ view: 'board', boardId }, 'push');
+      const alreadyLoaded = boardRef.current !== null;
+      await fetchBoard(boardId, { isSwitch: alreadyLoaded, urlMode: 'none' });
+    },
+    [fetchBoard, syncUrl]
+  );
+
   const handleSelectBoard = useCallback(
     async (nextBoardId: string) => {
-      if (nextBoardId === activeBoardIdRef.current) return;
+      if (nextBoardId === activeBoardIdRef.current && viewRef.current === 'board') {
+        return;
+      }
       setSearchQuery('');
       setProjectFilter('all');
       setCopiedItem(null);
       activeBoardIdRef.current = nextBoardId;
       setActiveBoardId(nextBoardId);
-      syncUrlBoardParam(nextBoardId);
-      await fetchBoard(nextBoardId);
+      syncUrl({ view: 'board', boardId: nextBoardId }, 'push');
+      await fetchBoard(nextBoardId, { isSwitch: true, urlMode: 'none' });
     },
-    [fetchBoard, syncUrlBoardParam]
+    [fetchBoard, syncUrl]
   );
 
   const createNewBoardTab = useCallback(
     async (payload: {
-      mode: 'blank' | 'copy' | 'seed';
+      mode: CreateBoardMode;
       sourceBoardId?: string;
       name?: string;
+      months?: string[];
       successMessage: string;
+      openAfterCreate?: boolean;
     }) => {
       setTabBusy(true);
       try {
@@ -496,6 +688,7 @@ export default function TimelineDashboardPage() {
             mode: payload.mode,
             sourceBoardId: payload.sourceBoardId,
             name: payload.name,
+            months: payload.months,
           }),
         });
         if (!res.ok) {
@@ -504,13 +697,21 @@ export default function TimelineDashboardPage() {
         const data = (await res.json()) as { board: BoardSummary };
         const created = data.board;
         setBoards((prev) => [...prev, created]);
-        setSearchQuery('');
-        setProjectFilter('all');
-        setCopiedItem(null);
-        activeBoardIdRef.current = created.id;
-        setActiveBoardId(created.id);
-        syncUrlBoardParam(created.id);
-        await fetchBoard(created.id);
+        setCreateBoardModalOpen(false);
+
+        if (payload.openAfterCreate !== false) {
+          const wasInBoard = viewRef.current === 'board' && boardRef.current !== null;
+          viewRef.current = 'board';
+          setView('board');
+          setViewMode('edit');
+          setSearchQuery('');
+          setProjectFilter('all');
+          setCopiedItem(null);
+          activeBoardIdRef.current = created.id;
+          setActiveBoardId(created.id);
+          syncUrl({ view: 'board', boardId: created.id }, 'push');
+          await fetchBoard(created.id, { isSwitch: wasInBoard, urlMode: 'none' });
+        }
         pushToast('success', payload.successMessage);
       } catch (err) {
         pushToast(
@@ -521,15 +722,34 @@ export default function TimelineDashboardPage() {
         setTabBusy(false);
       }
     },
-    [apiFetch, fetchBoard, pushToast, syncUrlBoardParam]
+    [apiFetch, fetchBoard, pushToast, syncUrl]
+  );
+
+  const handleCreateFromModal = useCallback(
+    async (payload: {
+      mode: CreateBoardMode;
+      name?: string;
+      sourceBoardId?: string;
+      months?: string[];
+    }) => {
+      const successMessage =
+        payload.mode === 'copy'
+          ? 'คัดลอกสร้างหน้า Timeline ใหม่เรียบร้อย'
+          : payload.mode === 'seed'
+            ? 'สร้างหน้า Timeline ใหม่จากข้อมูลปี 70 เรียบร้อย'
+            : 'สร้างหน้า Timeline ว่างใหม่เรียบร้อย';
+      await createNewBoardTab({
+        ...payload,
+        successMessage,
+        openAfterCreate: true,
+      });
+    },
+    [createNewBoardTab]
   );
 
   const handleCreateBlankBoard = useCallback(() => {
-    void createNewBoardTab({
-      mode: 'blank',
-      successMessage: 'สร้างหน้า Timeline ว่างใหม่เรียบร้อย',
-    });
-  }, [createNewBoardTab]);
+    setCreateBoardModalOpen(true);
+  }, []);
 
   const handleCopyBoard = useCallback(
     (sourceBoard: BoardSummary) => {
@@ -538,6 +758,7 @@ export default function TimelineDashboardPage() {
         sourceBoardId: sourceBoard.id,
         name: `${sourceBoard.tabName} (สำเนา)`,
         successMessage: `คัดลอก "${sourceBoard.tabName}" สร้างหน้าใหม่เรียบร้อย`,
+        openAfterCreate: viewRef.current === 'board',
       });
     },
     [createNewBoardTab]
@@ -552,12 +773,13 @@ export default function TimelineDashboardPage() {
 
   const handleRenameBoard = useCallback(
     async (boardId: string, nextName: string) => {
-      const prevBoards = boards;
+      const prevBoards = boardsRef.current;
+      const prevBoard = boardRef.current;
       setBoards((prev) =>
         prev.map((b) => (b.id === boardId ? { ...b, tabName: nextName } : b))
       );
-      if (board && board.id === boardId) {
-        setBoard({ ...board, tabName: nextName });
+      if (prevBoard && prevBoard.id === boardId) {
+        setBoard((prev) => (prev ? { ...prev, tabName: nextName } : prev));
       }
       try {
         const res = await apiFetch(`/api/boards/${encodeURIComponent(boardId)}`, {
@@ -566,7 +788,7 @@ export default function TimelineDashboardPage() {
           body: JSON.stringify({ tabName: nextName }),
         });
         if (!res.ok) {
-          throw new Error(await readErrorMessage(res, 'เปลี่ยนชื่อแท็บไม่สำเร็จ'));
+          throw new Error(await readErrorMessage(res, 'เปลี่ยนชื่อไม่สำเร็จ'));
         }
         const data = (await res.json()) as { board: BoardSummary };
         setBoards((prev) =>
@@ -575,18 +797,21 @@ export default function TimelineDashboardPage() {
         pushToast('success', `เปลี่ยนชื่อเป็น "${data.board.tabName}" แล้ว`);
       } catch (err) {
         setBoards(prevBoards);
+        if (prevBoard && prevBoard.id === boardId) {
+          setBoard(prevBoard);
+        }
         pushToast(
           'error',
-          err instanceof Error ? err.message : 'เปลี่ยนชื่อแท็บไม่สำเร็จ'
+          err instanceof Error ? err.message : 'เปลี่ยนชื่อไม่สำเร็จ'
         );
       }
     },
-    [apiFetch, board, boards, pushToast]
+    [apiFetch, pushToast]
   );
 
   const handleRequestDeleteBoard = useCallback(
     (target: BoardSummary) => {
-      if (boards.length <= 1) return;
+      if (boardsRef.current.length <= 1) return;
       setConfirmDialog({
         title: `ลบหน้า Timeline "${target.tabName}"?`,
         description:
@@ -601,20 +826,24 @@ export default function TimelineDashboardPage() {
           if (!res.ok) {
             throw new Error(await readErrorMessage(res, 'ลบหน้า Timeline ไม่สำเร็จ'));
           }
-          const remaining = boards.filter((b) => b.id !== target.id);
+          const remaining = boardsRef.current.filter((b) => b.id !== target.id);
           setBoards(remaining);
-          if (activeBoardIdRef.current === target.id && remaining.length > 0) {
+          if (
+            viewRef.current === 'board' &&
+            activeBoardIdRef.current === target.id &&
+            remaining.length > 0
+          ) {
             const nextId = remaining[0].id;
             activeBoardIdRef.current = nextId;
             setActiveBoardId(nextId);
-            syncUrlBoardParam(nextId);
-            await fetchBoard(nextId);
+            syncUrl({ view: 'board', boardId: nextId }, 'replace');
+            await fetchBoard(nextId, { isSwitch: true, urlMode: 'none' });
           }
           pushToast('success', `ลบหน้า "${target.tabName}" เรียบร้อย`);
         },
       });
     },
-    [apiFetch, boards, fetchBoard, pushToast, syncUrlBoardParam]
+    [apiFetch, fetchBoard, pushToast, syncUrl]
   );
 
   // Clear clipboard on Escape when no modal is open
@@ -625,6 +854,7 @@ export default function TimelineDashboardPage() {
         e.key === 'Escape' &&
         !itemModalOpen &&
         !projectModalOpen &&
+        !createBoardModalOpen &&
         !confirmDialog
       ) {
         setCopiedItem(null);
@@ -632,7 +862,7 @@ export default function TimelineDashboardPage() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [copiedItem, itemModalOpen, projectModalOpen, confirmDialog]);
+  }, [copiedItem, itemModalOpen, projectModalOpen, createBoardModalOpen, confirmDialog]);
 
   // Listen to native browser print events (e.g., Cmd+P / Ctrl+P)
   useEffect(() => {
@@ -648,7 +878,6 @@ export default function TimelineDashboardPage() {
 
   const handlePrint = useCallback(() => {
     setIsPrinting(true);
-    // Allow React + layout pass to render discrete per-page A3 sheets and settle measurements before printing
     requestAnimationFrame(() => {
       requestAnimationFrame(() => {
         requestAnimationFrame(() => {
@@ -663,7 +892,6 @@ export default function TimelineDashboardPage() {
     setExportingPdf(true);
     const prevViewMode = viewMode;
     try {
-      // Ensure preview sheet DOM is mounted and fitScale/pageBreaks have converged
       if (prevViewMode !== 'preview') {
         setViewMode('preview');
       }
@@ -688,10 +916,7 @@ export default function TimelineDashboardPage() {
         layoutMode: printLayoutMode,
       });
 
-      pushToast(
-        'success',
-        `ดาวน์โหลด PDF (${paperSize.toUpperCase()}) สำเร็จ`
-      );
+      pushToast('success', `ดาวน์โหลด PDF (${paperSize.toUpperCase()}) สำเร็จ`);
     } catch (err) {
       pushToast(
         'error',
@@ -728,18 +953,23 @@ export default function TimelineDashboardPage() {
     return { totalItems: total, visibleItemsCount: visible };
   }, [projects, searchQuery, projectFilter]);
 
-  // Update Board Settings (title, headers, months, notes, titleBox)
+  // Stable Board Settings update callback
   const handleUpdateBoard = useCallback(
     async (patch: Partial<BoardSettings>) => {
-      if (!board) return;
-      const prevBoard = board;
-      setBoard({
-        ...board,
-        ...patch,
-        titleBox: patch.titleBox
-          ? { ...board.titleBox, ...patch.titleBox }
-          : board.titleBox,
-      });
+      const currentBoard = boardRef.current;
+      if (!currentBoard) return;
+      const prevBoard = currentBoard;
+      setBoard((prev) =>
+        prev
+          ? {
+              ...prev,
+              ...patch,
+              titleBox: patch.titleBox
+                ? { ...prev.titleBox, ...patch.titleBox }
+                : prev.titleBox,
+            }
+          : prev
+      );
       try {
         const res = await apiFetch('/api/board', {
           method: 'PATCH',
@@ -760,100 +990,120 @@ export default function TimelineDashboardPage() {
         );
       }
     },
-    [board, pushToast]
+    [apiFetch, pushToast]
   );
 
-  // Project CRUD & Reorder
-  const handleOpenAddProject = () => {
+  const handleResetAutoPageBreaks = useCallback(() => {
+    void handleUpdateBoard({ pageBreaks: [] });
+  }, [handleUpdateBoard]);
+
+  const handleClearCopiedItem = useCallback(() => {
+    setCopiedItem(null);
+  }, []);
+
+  const handleClearFilters = useCallback(() => {
+    setSearchQuery('');
+    setProjectFilter('all');
+  }, []);
+
+  // Project CRUD & Reorder (stable references)
+  const handleOpenAddProject = useCallback(() => {
     setEditingProject(null);
     setProjectModalOpen(true);
-  };
+  }, []);
 
-  const handleOpenEditProject = (project: ProjectWithItems) => {
+  const handleOpenEditProject = useCallback((project: ProjectWithItems) => {
     setEditingProject(project);
     setProjectModalOpen(true);
-  };
+  }, []);
 
-  const handleSaveProject = async (payload: {
-    title: string;
-    color: string;
-    asOfDate: string;
-    verticalAlign: VerticalAlign;
-  }) => {
-    setSaving(true);
-    try {
-      if (editingProject) {
-        const res = await apiFetch(`/api/projects/${editingProject.id}`, {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload),
-        });
-        if (!res.ok) {
-          throw new Error(await readErrorMessage(res, 'แก้ไขโครงการไม่สำเร็จ'));
+  const handleSaveProject = useCallback(
+    async (payload: {
+      title: string;
+      color: string;
+      asOfDate: string;
+      verticalAlign: VerticalAlign;
+    }) => {
+      setSaving(true);
+      try {
+        if (editingProject) {
+          const res = await apiFetch(`/api/projects/${editingProject.id}`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload),
+          });
+          if (!res.ok) {
+            throw new Error(await readErrorMessage(res, 'แก้ไขโครงการไม่สำเร็จ'));
+          }
+          const data = (await res.json()) as { project: Omit<ProjectWithItems, 'items'> };
+          setProjects((prev) =>
+            prev.map((p) =>
+              p.id === editingProject.id ? { ...p, ...data.project } : p
+            )
+          );
+          pushToast('success', 'บันทึกการแก้ไขโครงการแล้ว');
+        } else {
+          const res = await apiFetch('/api/projects', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload),
+          });
+          if (!res.ok) {
+            throw new Error(await readErrorMessage(res, 'เพิ่มโครงการไม่สำเร็จ'));
+          }
+          const data = (await res.json()) as { project: ProjectWithItems };
+          setProjects((prev) => [...prev, data.project]);
+          pushToast('success', 'เพิ่มโครงการใหม่เรียบร้อย');
         }
-        const data = (await res.json()) as { project: Omit<ProjectWithItems, 'items'> };
-        setProjects((prev) =>
-          prev.map((p) =>
-            p.id === editingProject.id ? { ...p, ...data.project } : p
-          )
+        setProjectModalOpen(false);
+      } catch (err) {
+        pushToast(
+          'error',
+          err instanceof Error ? err.message : 'ไม่สามารถบันทึกโครงการได้'
         );
-        pushToast('success', 'บันทึกการแก้ไขโครงการแล้ว');
-      } else {
-        const res = await apiFetch('/api/projects', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload),
-        });
-        if (!res.ok) {
-          throw new Error(await readErrorMessage(res, 'เพิ่มโครงการไม่สำเร็จ'));
-        }
-        const data = (await res.json()) as { project: ProjectWithItems };
-        setProjects((prev) => [...prev, data.project]);
-        pushToast('success', 'เพิ่มโครงการใหม่เรียบร้อย');
+      } finally {
+        setSaving(false);
       }
-      setProjectModalOpen(false);
-    } catch (err) {
-      pushToast(
-        'error',
-        err instanceof Error ? err.message : 'ไม่สามารถบันทึกโครงการได้'
-      );
-    } finally {
-      setSaving(false);
-    }
-  };
+    },
+    [apiFetch, editingProject, pushToast]
+  );
 
-  const handleRequestDeleteProject = (project: ProjectWithItems) => {
-    setProjectModalOpen(false);
-    const shortName = project.title.split('\n')[0];
-    setConfirmDialog({
-      title: 'ยืนยันการลบโครงการ',
-      description: `ต้องการลบโครงการ "${shortName}" พร้อมกิจกรรมทั้งหมด ${project.items.length} รายการใช่หรือไม่? การลบนี้ไม่สามารถย้อนกลับได้`,
-      confirmLabel: 'ลบโครงการ',
-      danger: true,
-      onConfirm: async () => {
-        const res = await apiFetch(`/api/projects/${project.id}`, {
-          method: 'DELETE',
-        });
-        if (!res.ok) {
-          throw new Error(await readErrorMessage(res, 'ลบโครงการไม่สำเร็จ'));
-        }
-        setProjects((prev) =>
-          prev
-            .filter((p) => p.id !== project.id)
-            .map((p, idx) => ({ ...p, sortOrder: idx }))
-        );
-        if (projectFilter === project.id) setProjectFilter('all');
-        pushToast('success', 'ลบโครงการเรียบร้อยแล้ว');
-      },
-    });
-  };
+  const handleRequestDeleteProject = useCallback(
+    (project: ProjectWithItems) => {
+      setProjectModalOpen(false);
+      const shortName = project.title.split('\n')[0];
+      setConfirmDialog({
+        title: 'ยืนยันการลบโครงการ',
+        description: `ต้องการลบโครงการ "${shortName}" พร้อมกิจกรรมทั้งหมด ${project.items.length} รายการใช่หรือไม่? การลบนี้ไม่สามารถย้อนกลับได้`,
+        confirmLabel: 'ลบโครงการ',
+        danger: true,
+        onConfirm: async () => {
+          const res = await apiFetch(`/api/projects/${project.id}`, {
+            method: 'DELETE',
+          });
+          if (!res.ok) {
+            throw new Error(await readErrorMessage(res, 'ลบโครงการไม่สำเร็จ'));
+          }
+          setProjects((prev) =>
+            prev
+              .filter((p) => p.id !== project.id)
+              .map((p, idx) => ({ ...p, sortOrder: idx }))
+          );
+          if (projectFilterRef.current === project.id) setProjectFilter('all');
+          pushToast('success', 'ลบโครงการเรียบร้อยแล้ว');
+        },
+      });
+    },
+    [apiFetch, pushToast]
+  );
 
   const handleMoveProject = useCallback(
     async (index: number, direction: -1 | 1) => {
+      const currentProjects = projectsRef.current;
       const targetIndex = index + direction;
-      if (targetIndex < 0 || targetIndex >= projects.length) return;
-      const prevProjects = projects;
-      const nextProjects = [...projects];
+      if (targetIndex < 0 || targetIndex >= currentProjects.length) return;
+      const prevProjects = currentProjects;
+      const nextProjects = [...currentProjects];
       const [moved] = nextProjects.splice(index, 1);
       nextProjects.splice(targetIndex, 0, moved);
       const normalized = nextProjects.map((p, i) => ({ ...p, sortOrder: i }));
@@ -876,12 +1126,12 @@ export default function TimelineDashboardPage() {
         );
       }
     },
-    [projects, pushToast]
+    [apiFetch, pushToast]
   );
 
   const handleUpdateProjectAlign = useCallback(
     async (projectId: string, verticalAlign: VerticalAlign) => {
-      const prevProjects = projects;
+      const prevProjects = projectsRef.current;
       setProjects((prev) =>
         prev.map((p) => (p.id === projectId ? { ...p, verticalAlign } : p))
       );
@@ -909,12 +1159,12 @@ export default function TimelineDashboardPage() {
         );
       }
     },
-    [projects, pushToast]
+    [apiFetch, pushToast]
   );
 
   const handleAlignAllProjects = useCallback(
     async (verticalAlign: VerticalAlign) => {
-      const prevProjects = projects;
+      const prevProjects = projectsRef.current;
       setProjects((prev) => prev.map((p) => ({ ...p, verticalAlign })));
       const label =
         verticalAlign === 'top'
@@ -940,78 +1190,81 @@ export default function TimelineDashboardPage() {
         );
       }
     },
-    [projects, pushToast]
+    [apiFetch, pushToast]
   );
 
-  // Item CRUD + Drag/Drop Move + Span Resize
-  const handleOpenAddItem = (projectId: string, month: number) => {
+  // Item CRUD + Drag/Drop Move + Span Resize (stable references)
+  const handleOpenAddItem = useCallback((projectId: string, month: number) => {
     setEditingItem(null);
     setDefaultItemProjectId(projectId);
     setDefaultItemMonth(month);
     setItemModalOpen(true);
-  };
+  }, []);
 
-  const handleOpenEditItem = (item: TimelineItem) => {
+  const handleOpenEditItem = useCallback((item: TimelineItem) => {
     setEditingItem(item);
     setDefaultItemProjectId(item.projectId);
     setDefaultItemMonth(item.startMonth);
     setItemModalOpen(true);
-  };
+  }, []);
 
-  const handleSaveItem = async (payload: ItemFormPayload) => {
-    setSaving(true);
-    try {
-      if (editingItem) {
-        const res = await apiFetch(`/api/items/${editingItem.id}`, {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload),
-        });
-        if (!res.ok) {
-          throw new Error(await readErrorMessage(res, 'แก้ไขกิจกรรมไม่สำเร็จ'));
+  const handleSaveItem = useCallback(
+    async (payload: ItemFormPayload) => {
+      setSaving(true);
+      try {
+        if (editingItem) {
+          const res = await apiFetch(`/api/items/${editingItem.id}`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload),
+          });
+          if (!res.ok) {
+            throw new Error(await readErrorMessage(res, 'แก้ไขกิจกรรมไม่สำเร็จ'));
+          }
+          const data = (await res.json()) as { item: TimelineItem };
+          const updated = data.item;
+          setProjects((prev) =>
+            prev.map((p) => {
+              const filtered = p.items.filter((i) => i.id !== updated.id);
+              if (p.id === updated.projectId) {
+                return { ...p, items: [...filtered, updated] };
+              }
+              return { ...p, items: filtered };
+            })
+          );
+          pushToast('success', 'บันทึกกิจกรรมเรียบร้อย');
+        } else {
+          const res = await apiFetch('/api/items', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload),
+          });
+          if (!res.ok) {
+            throw new Error(await readErrorMessage(res, 'เพิ่มกิจกรรมไม่สำเร็จ'));
+          }
+          const data = (await res.json()) as { item: TimelineItem };
+          const created = data.item;
+          setProjects((prev) =>
+            prev.map((p) =>
+              p.id === created.projectId
+                ? { ...p, items: [...p.items, created] }
+                : p
+            )
+          );
+          pushToast('success', 'เพิ่มกิจกรรมใหม่เรียบร้อย');
         }
-        const data = (await res.json()) as { item: TimelineItem };
-        const updated = data.item;
-        setProjects((prev) =>
-          prev.map((p) => {
-            const filtered = p.items.filter((i) => i.id !== updated.id);
-            if (p.id === updated.projectId) {
-              return { ...p, items: [...filtered, updated] };
-            }
-            return { ...p, items: filtered };
-          })
+        setItemModalOpen(false);
+      } catch (err) {
+        pushToast(
+          'error',
+          err instanceof Error ? err.message : 'ไม่สามารถบันทึกกิจกรรมได้'
         );
-        pushToast('success', 'บันทึกกิจกรรมเรียบร้อย');
-      } else {
-        const res = await apiFetch('/api/items', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload),
-        });
-        if (!res.ok) {
-          throw new Error(await readErrorMessage(res, 'เพิ่มกิจกรรมไม่สำเร็จ'));
-        }
-        const data = (await res.json()) as { item: TimelineItem };
-        const created = data.item;
-        setProjects((prev) =>
-          prev.map((p) =>
-            p.id === created.projectId
-              ? { ...p, items: [...p.items, created] }
-              : p
-          )
-        );
-        pushToast('success', 'เพิ่มกิจกรรมใหม่เรียบร้อย');
+      } finally {
+        setSaving(false);
       }
-      setItemModalOpen(false);
-    } catch (err) {
-      pushToast(
-        'error',
-        err instanceof Error ? err.message : 'ไม่สามารถบันทึกกิจกรรมได้'
-      );
-    } finally {
-      setSaving(false);
-    }
-  };
+    },
+    [apiFetch, editingItem, pushToast]
+  );
 
   const handleDuplicateItem = useCallback(
     async (item: TimelineItem) => {
@@ -1051,7 +1304,7 @@ export default function TimelineDashboardPage() {
         );
       }
     },
-    [pushToast]
+    [apiFetch, pushToast]
   );
 
   const handleCopyItem = useCallback(
@@ -1064,9 +1317,11 @@ export default function TimelineDashboardPage() {
 
   const handlePasteItem = useCallback(
     async (targetProjectId: string, targetMonth: number) => {
-      if (!copiedItem) return;
-      const duration = Math.max(0, copiedItem.endMonth - copiedItem.startMonth);
-      const endMonth = Math.min(12, targetMonth + duration);
+      const source = copiedItemRef.current;
+      if (!source) return;
+      const maxMonth = Math.max(1, boardRef.current?.months.length ?? 12);
+      const duration = Math.max(0, source.endMonth - source.startMonth);
+      const endMonth = Math.min(maxMonth, targetMonth + duration);
       try {
         const res = await apiFetch('/api/items', {
           method: 'POST',
@@ -1075,11 +1330,11 @@ export default function TimelineDashboardPage() {
             projectId: targetProjectId,
             startMonth: targetMonth,
             endMonth,
-            dateLabel: copiedItem.dateLabel,
-            title: copiedItem.title,
-            type: copiedItem.type,
-            customColor: copiedItem.customColor,
-            textAlign: copiedItem.textAlign ?? 'left',
+            dateLabel: source.dateLabel,
+            title: source.title,
+            type: source.type,
+            customColor: source.customColor,
+            textAlign: source.textAlign ?? 'left',
           }),
         });
         if (!res.ok) {
@@ -1102,12 +1357,12 @@ export default function TimelineDashboardPage() {
         );
       }
     },
-    [copiedItem, pushToast]
+    [apiFetch, pushToast]
   );
 
   const handleDeleteItemById = useCallback(
     async (itemId: string) => {
-      const prevProjects = projects;
+      const prevProjects = projectsRef.current;
       setProjects((prev) =>
         prev.map((p) => ({
           ...p,
@@ -1131,12 +1386,19 @@ export default function TimelineDashboardPage() {
         );
       }
     },
-    [projects, pushToast]
+    [apiFetch, pushToast]
+  );
+
+  const handleDeleteItem = useCallback(
+    (item: TimelineItem) => {
+      void handleDeleteItemById(item.id);
+    },
+    [handleDeleteItemById]
   );
 
   const handleMoveItem = useCallback(
     async (req: MoveItemRequest) => {
-      const prevProjects = projects;
+      const prevProjects = projectsRef.current;
       setProjects((prev) => applyOptimisticMove(prev, req));
 
       try {
@@ -1149,7 +1411,6 @@ export default function TimelineDashboardPage() {
           throw new Error(await readErrorMessage(res, 'ย้ายกิจกรรมไม่สำเร็จ'));
         }
         const data = (await res.json()) as { item: TimelineItem };
-        // Sync exact returned item values (e.g. sortOrder)
         setProjects((prev) =>
           prev.map((p) => ({
             ...p,
@@ -1164,14 +1425,15 @@ export default function TimelineDashboardPage() {
         );
       }
     },
-    [projects, pushToast]
+    [apiFetch, pushToast]
   );
 
   const handleResizeSpan = useCallback(
     (item: TimelineItem, nextEndMonth: number) => {
-      const clampedEnd = Math.max(item.startMonth, Math.min(12, nextEndMonth));
+      const maxMonth = Math.max(1, boardRef.current?.months.length ?? 12);
+      const clampedEnd = Math.max(item.startMonth, Math.min(maxMonth, nextEndMonth));
       if (clampedEnd === item.endMonth) return;
-      handleMoveItem({
+      void handleMoveItem({
         itemId: item.id,
         targetProjectId: item.projectId,
         targetStartMonth: item.startMonth,
@@ -1184,7 +1446,7 @@ export default function TimelineDashboardPage() {
   const handleUpdateItemAlign = useCallback(
     async (item: TimelineItem, textAlign: TextAlign) => {
       if ((item.textAlign ?? 'left') === textAlign) return;
-      const prevProjects = projects;
+      const prevProjects = projectsRef.current;
       setProjects((prev) =>
         prev.map((p) =>
           p.id === item.projectId
@@ -1214,44 +1476,47 @@ export default function TimelineDashboardPage() {
         );
       }
     },
-    [apiFetch, projects, pushToast]
+    [apiFetch, pushToast]
   );
 
   // Import Excel
-  const handleImportExcel = async (file: File) => {
-    setImporting(true);
-    try {
-      const formData = new FormData();
-      formData.append('file', file);
-      const res = await apiFetch('/api/import-excel', {
-        method: 'POST',
-        body: formData,
-      });
-      if (!res.ok) {
-        throw new Error(await readErrorMessage(res, 'นำเข้าไฟล์ Excel ไม่สำเร็จ'));
+  const handleImportExcel = useCallback(
+    async (file: File) => {
+      setImporting(true);
+      try {
+        const formData = new FormData();
+        formData.append('file', file);
+        const res = await apiFetch('/api/import-excel', {
+          method: 'POST',
+          body: formData,
+        });
+        if (!res.ok) {
+          throw new Error(await readErrorMessage(res, 'นำเข้าไฟล์ Excel ไม่สำเร็จ'));
+        }
+        const data = (await res.json()) as BoardResponse;
+        setBoard(data.board);
+        setProjects(data.projects);
+        setSearchQuery('');
+        setProjectFilter('all');
+        const count = data.projects.reduce((sum, p) => sum + p.items.length, 0);
+        pushToast(
+          'success',
+          `นำเข้าไฟล์ Excel สำเร็จ (${data.projects.length} โครงการ · ${count} กิจกรรม)`
+        );
+      } catch (err) {
+        pushToast(
+          'error',
+          err instanceof Error ? err.message : 'นำเข้าไฟล์ Excel ไม่สำเร็จ'
+        );
+      } finally {
+        setImporting(false);
       }
-      const data = (await res.json()) as BoardResponse;
-      setBoard(data.board);
-      setProjects(data.projects);
-      setSearchQuery('');
-      setProjectFilter('all');
-      const count = data.projects.reduce((sum, p) => sum + p.items.length, 0);
-      pushToast(
-        'success',
-        `นำเข้าไฟล์ Excel สำเร็จ (${data.projects.length} โครงการ · ${count} กิจกรรม)`
-      );
-    } catch (err) {
-      pushToast(
-        'error',
-        err instanceof Error ? err.message : 'นำเข้าไฟล์ Excel ไม่สำเร็จ'
-      );
-    } finally {
-      setImporting(false);
-    }
-  };
+    },
+    [apiFetch, pushToast]
+  );
 
   // Reset FY70 Seed
-  const handleRequestReset = () => {
+  const handleRequestReset = useCallback(() => {
     setConfirmDialog({
       title: 'รีเซ็ตกลับเป็นข้อมูลตั้งต้นปีงบประมาณ 70',
       description:
@@ -1271,7 +1536,7 @@ export default function TimelineDashboardPage() {
         pushToast('success', 'รีเซ็ตกลับเป็นข้อมูลตั้งต้นปีงบประมาณ 70 เรียบร้อย');
       },
     });
-  };
+  }, [apiFetch, pushToast]);
 
   const runConfirmDialog = async () => {
     if (!confirmDialog) return;
@@ -1289,209 +1554,18 @@ export default function TimelineDashboardPage() {
     }
   };
 
-  // Loading Skeleton
-  if (loading) {
-    return (
-      <div className="min-h-screen bg-slate-100">
-        <div className="h-24 bg-white border-b border-slate-200 px-6 flex items-center justify-between">
-          <div className="h-8 w-64 rounded-lg bg-slate-200 animate-pulse" />
-          <div className="flex gap-2">
-            <div className="h-8 w-28 rounded-lg bg-slate-200 animate-pulse" />
-            <div className="h-8 w-36 rounded-lg bg-slate-300 animate-pulse" />
-          </div>
-        </div>
-        <div className="p-4 max-w-[1920px] mx-auto space-y-2">
-          <div className="h-10 rounded bg-slate-300/80 animate-pulse" />
-          <div className="h-9 rounded bg-slate-200 animate-pulse" />
-          {Array.from({ length: 6 }).map((_, i) => (
-            <div
-              key={i}
-              className="h-24 rounded bg-white border border-slate-200 animate-pulse"
-            />
-          ))}
-        </div>
-      </div>
-    );
-  }
-
-  // Error State
-  if (loadError || !board) {
-    return (
-      <div className="min-h-screen bg-slate-100 flex items-center justify-center p-4">
-        <div className="max-w-md w-full rounded-xl bg-white border border-slate-200 shadow-lg p-6 text-center space-y-3">
-          <AlertTriangle className="w-10 h-10 text-rose-500 mx-auto" />
-          <h1 className="text-base font-bold text-slate-900">
-            ไม่สามารถโหลดข้อมูล Timeline ได้
-          </h1>
-          <p className="text-sm text-slate-600">{loadError || 'ไม่พบข้อมูลบอร์ด'}</p>
-          <button
-            type="button"
-            onClick={() => void fetchBoard()}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 px-4 py-2 text-xs font-semibold text-white transition-colors"
-          >
-            <RefreshCw className="w-3.5 h-3.5" />
-            ลองใหม่อีกครั้ง
-          </button>
-        </div>
-      </div>
-    );
-  }
-
-  return (
-    <div className="min-h-screen bg-slate-100 print:bg-white">
-      {/* Dynamic @page size injection for A3 Landscape vs A4 Landscape */}
-      <style id="dynamic-print-page-size">{`@page { size: ${
-        paperSize === 'a4' ? '297mm 210mm' : '420mm 297mm'
-      }; margin: 6mm; }`}</style>
-
-      <TimelineTabsBar
+  // Shared overlays (CreateBoardModal, ConfirmDialog, Toasts)
+  const sharedOverlays = (
+    <>
+      <CreateBoardModal
+        open={createBoardModalOpen}
         boards={boards}
-        activeBoardId={activeBoardId}
-        busy={tabBusy}
-        onSelectBoard={(id) => void handleSelectBoard(id)}
-        onCreateBlankBoard={handleCreateBlankBoard}
-        onCopyBoard={handleCopyBoard}
-        onCreateSeedBoard={handleCreateSeedBoard}
-        onRenameBoard={handleRenameBoard}
-        onDeleteBoard={handleRequestDeleteBoard}
+        defaultSourceBoardId={activeBoardId}
+        creating={tabBusy}
+        onClose={() => setCreateBoardModalOpen(false)}
+        onCreate={handleCreateFromModal}
       />
 
-      <Toolbar
-        activeBoardId={activeBoardId}
-        viewMode={viewMode}
-        densityMode={densityMode}
-        columnWidthMode={columnWidthMode}
-        paperSize={paperSize}
-        printLayoutMode={printLayoutMode}
-        fitScale={fitScale}
-        pageCount={pageCount}
-        hasManualPageBreaks={(board.pageBreaks ?? []).length > 0}
-        searchQuery={searchQuery}
-        projectFilter={projectFilter}
-        projects={projects}
-        totalItems={totalItems}
-        visibleItemsCount={visibleItemsCount}
-        importing={importing}
-        exportingPdf={exportingPdf}
-        copiedItem={copiedItem}
-        syncMode={syncMode}
-        onlineUsers={onlineUsers}
-        onChangeViewMode={setViewMode}
-        onChangeDensityMode={setDensityMode}
-        onChangeColumnWidthMode={setColumnWidthMode}
-        onChangePaperSize={setPaperSize}
-        onChangePrintLayoutMode={setPrintLayoutMode}
-        onResetAutoPageBreaks={() => handleUpdateBoard({ pageBreaks: [] })}
-        onClearCopiedItem={() => setCopiedItem(null)}
-        onExportPdf={handleExportPdf}
-        onPrint={handlePrint}
-        onAddProject={handleOpenAddProject}
-        onSearchChange={setSearchQuery}
-        onProjectFilterChange={setProjectFilter}
-        onClearFilters={() => {
-          setSearchQuery('');
-          setProjectFilter('all');
-        }}
-        onImportExcel={handleImportExcel}
-        onRequestReset={handleRequestReset}
-      />
-
-      <main>
-        {projects.length === 0 ? (
-          <div className="max-w-lg mx-auto my-16 rounded-xl bg-white border border-slate-200 shadow-sm p-8 text-center space-y-4 no-print">
-            <FolderPlus className="w-12 h-12 text-slate-400 mx-auto" />
-            <div>
-              <h2 className="text-base font-bold text-slate-900">
-                ยังไม่มีโครงการในตาราง Timeline
-              </h2>
-              <p className="text-xs text-slate-500 mt-1">
-                เพิ่มโครงการใหม่เพื่อเริ่มวางแผน หรือรีเซ็ตกลับเป็นข้อมูลตั้งต้นปีงบประมาณ 70
-              </p>
-            </div>
-            <div className="flex items-center justify-center gap-2">
-              <button
-                type="button"
-                onClick={handleOpenAddProject}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 px-4 py-2 text-xs font-semibold text-white"
-              >
-                <FolderPlus className="w-3.5 h-3.5" />
-                เพิ่มโครงการแรก
-              </button>
-              <button
-                type="button"
-                onClick={handleRequestReset}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 px-4 py-2 text-xs font-semibold text-slate-700"
-              >
-                <RotateCcw className="w-3.5 h-3.5" />
-                โหลดข้อมูลปี 70
-              </button>
-            </div>
-          </div>
-        ) : (
-          <TimelineBoard
-            board={board}
-            projects={projects}
-            viewMode={viewMode}
-            densityMode={densityMode}
-            columnWidthMode={columnWidthMode}
-            paperSize={paperSize}
-            printLayoutMode={printLayoutMode}
-            isPrinting={isPrinting}
-            hasCopiedItem={Boolean(copiedItem)}
-            searchQuery={searchQuery}
-            typeFilter="all"
-            projectFilter={projectFilter}
-            onFitMetricsChange={handleFitMetricsChange}
-            onRegisterExportTargets={registerExportTargets}
-            onUpdateBoard={handleUpdateBoard}
-            onEditProject={handleOpenEditProject}
-            onDeleteProject={handleRequestDeleteProject}
-            onMoveProject={handleMoveProject}
-            onUpdateProjectAlign={handleUpdateProjectAlign}
-            onAlignAllProjects={handleAlignAllProjects}
-            onAddItem={handleOpenAddItem}
-            onPasteItem={handlePasteItem}
-            onEditItem={handleOpenEditItem}
-            onDuplicateItem={handleDuplicateItem}
-            onCopyItem={handleCopyItem}
-            onDeleteItem={(item) => handleDeleteItemById(item.id)}
-            onMoveItem={handleMoveItem}
-            onResizeSpan={handleResizeSpan}
-            onUpdateItemAlign={handleUpdateItemAlign}
-            remoteDrags={remoteDrags}
-            onLocalDragStateChange={handleLocalDragStateChange}
-            onLocalDragMove={emitDragMove}
-            onLocalDragEnd={emitDragEnd}
-          />
-        )}
-      </main>
-
-      {/* Project Create / Edit Modal */}
-      <ProjectModal
-        open={projectModalOpen}
-        project={editingProject}
-        saving={saving}
-        onClose={() => setProjectModalOpen(false)}
-        onSave={handleSaveProject}
-        onRequestDelete={handleRequestDeleteProject}
-      />
-
-      {/* Event Item Create / Edit Modal */}
-      <ItemModal
-        open={itemModalOpen}
-        item={editingItem}
-        defaultProjectId={defaultItemProjectId}
-        defaultMonth={defaultItemMonth}
-        projects={projects}
-        months={board.months}
-        saving={saving}
-        onClose={() => setItemModalOpen(false)}
-        onSave={handleSaveItem}
-        onDuplicate={handleDuplicateItem}
-        onDelete={handleDeleteItemById}
-      />
-
-      {/* Confirmation Dialog */}
       {confirmDialog && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[1px] p-4 no-print print:hidden"
@@ -1545,7 +1619,6 @@ export default function TimelineDashboardPage() {
         </div>
       )}
 
-      {/* Toast Notifications */}
       <div className="no-print print:hidden fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm">
         {toasts.map((toast) => (
           <div
@@ -1575,6 +1648,260 @@ export default function TimelineDashboardPage() {
           </div>
         ))}
       </div>
+    </>
+  );
+
+  // =========================================================================
+  // View 1: Landing Page — Timeline Card Hub ('/')
+  // =========================================================================
+  if (view === 'hub') {
+    return (
+      <>
+        <TimelineHub
+          boards={boards}
+          loading={hubLoading}
+          busy={tabBusy}
+          syncMode={syncMode}
+          onOpenBoard={(id) => void handleOpenBoardFromHub(id)}
+          onOpenCreateModal={() => setCreateBoardModalOpen(true)}
+          onCopyBoard={handleCopyBoard}
+          onRenameBoard={handleRenameBoard}
+          onDeleteBoard={handleRequestDeleteBoard}
+        />
+        {sharedOverlays}
+      </>
+    );
+  }
+
+  // =========================================================================
+  // View 2: Table View ('/?board=<id>')
+  // =========================================================================
+
+  // Initial Loading Skeleton (only when no board is loaded yet — never on tab switch!)
+  if (loading && !board) {
+    return (
+      <div className="min-h-screen bg-slate-100">
+        <div className="h-24 bg-white border-b border-slate-200 px-6 flex items-center justify-between">
+          <div className="h-8 w-64 rounded-lg bg-slate-200 animate-pulse" />
+          <div className="flex gap-2">
+            <div className="h-8 w-28 rounded-lg bg-slate-200 animate-pulse" />
+            <div className="h-8 w-36 rounded-lg bg-slate-300 animate-pulse" />
+          </div>
+        </div>
+        <div className="p-4 max-w-[1920px] mx-auto space-y-2">
+          <div className="h-10 rounded bg-slate-300/80 animate-pulse" />
+          <div className="h-9 rounded bg-slate-200 animate-pulse" />
+          {Array.from({ length: 6 }).map((_, i) => (
+            <div
+              key={i}
+              className="h-24 rounded bg-white border border-slate-200 animate-pulse"
+            />
+          ))}
+        </div>
+        {sharedOverlays}
+      </div>
+    );
+  }
+
+  // Error State
+  if (loadError || !board) {
+    return (
+      <div className="min-h-screen bg-slate-100 flex items-center justify-center p-4">
+        <div className="max-w-md w-full rounded-xl bg-white border border-slate-200 shadow-lg p-6 text-center space-y-3">
+          <AlertTriangle className="w-10 h-10 text-rose-500 mx-auto" />
+          <h1 className="text-base font-bold text-slate-900">
+            ไม่สามารถโหลดข้อมูล Timeline ได้
+          </h1>
+          <p className="text-sm text-slate-600">{loadError || 'ไม่พบข้อมูลบอร์ด'}</p>
+          <div className="flex items-center justify-center gap-2 pt-1">
+            <button
+              type="button"
+              onClick={handleGoHome}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 px-4 py-2 text-xs font-semibold text-slate-700 transition-colors"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              กลับหน้าหลัก
+            </button>
+            <button
+              type="button"
+              onClick={() => void fetchBoard(activeBoardIdRef.current)}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 px-4 py-2 text-xs font-semibold text-white transition-colors"
+            >
+              <RefreshCw className="w-3.5 h-3.5" />
+              ลองใหม่อีกครั้ง
+            </button>
+          </div>
+        </div>
+        {sharedOverlays}
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-slate-100 print:bg-white">
+      {/* Dynamic @page size injection for A3 Landscape vs A4 Landscape */}
+      <style id="dynamic-print-page-size">{`@page { size: ${
+        paperSize === 'a4' ? '297mm 210mm' : '420mm 297mm'
+      }; margin: 6mm; }`}</style>
+
+      <TimelineTabsBar
+        boards={boards}
+        activeBoardId={activeBoardId}
+        busy={tabBusy || switchingBoard}
+        onGoHome={handleGoHome}
+        onSelectBoard={handleSelectBoard}
+        onCreateBlankBoard={handleCreateBlankBoard}
+        onCopyBoard={handleCopyBoard}
+        onCreateSeedBoard={handleCreateSeedBoard}
+        onRenameBoard={handleRenameBoard}
+        onDeleteBoard={handleRequestDeleteBoard}
+      />
+
+      <Toolbar
+        activeBoardId={activeBoardId}
+        viewMode={viewMode}
+        columnWidthMode={columnWidthMode}
+        paperSize={paperSize}
+        printLayoutMode={printLayoutMode}
+        fitScale={fitScale}
+        pageCount={pageCount}
+        hasManualPageBreaks={(board.pageBreaks ?? []).length > 0}
+        searchQuery={searchQuery}
+        projectFilter={projectFilter}
+        projects={projects}
+        totalItems={totalItems}
+        visibleItemsCount={visibleItemsCount}
+        importing={importing}
+        exportingPdf={exportingPdf}
+        copiedItem={copiedItem}
+        syncMode={syncMode}
+        onlineUsers={onlineUsers}
+        onChangeViewMode={setViewMode}
+        onChangeColumnWidthMode={setColumnWidthMode}
+        onChangePaperSize={setPaperSize}
+        onChangePrintLayoutMode={setPrintLayoutMode}
+        onResetAutoPageBreaks={handleResetAutoPageBreaks}
+        onClearCopiedItem={handleClearCopiedItem}
+        onExportPdf={handleExportPdf}
+        onPrint={handlePrint}
+        onAddProject={handleOpenAddProject}
+        onSearchChange={setSearchQuery}
+        onProjectFilterChange={setProjectFilter}
+        onClearFilters={handleClearFilters}
+        onImportExcel={handleImportExcel}
+        onRequestReset={handleRequestReset}
+      />
+
+      {/* Subtle thin top loading bar while switching between timeline tabs */}
+      {switchingBoard && (
+        <div
+          data-switching-indicator="true"
+          className="no-print print:hidden h-0.5 w-full bg-sky-100 overflow-hidden"
+        >
+          <div className="h-full w-1/2 bg-sky-500 animate-pulse" />
+        </div>
+      )}
+
+      <main
+        className={
+          switchingBoard
+            ? 'opacity-60 pointer-events-none transition-opacity duration-150'
+            : 'transition-opacity duration-150'
+        }
+      >
+        {projects.length === 0 ? (
+          <div className="max-w-lg mx-auto my-16 rounded-xl bg-white border border-slate-200 shadow-sm p-8 text-center space-y-4 no-print">
+            <FolderPlus className="w-12 h-12 text-slate-400 mx-auto" />
+            <div>
+              <h2 className="text-base font-bold text-slate-900">
+                ยังไม่มีโครงการในตาราง Timeline
+              </h2>
+              <p className="text-xs text-slate-500 mt-1">
+                เพิ่มโครงการใหม่เพื่อเริ่มวางแผน หรือรีเซ็ตกลับเป็นข้อมูลตั้งต้นปีงบประมาณ 70
+              </p>
+            </div>
+            <div className="flex items-center justify-center gap-2">
+              <button
+                type="button"
+                onClick={handleOpenAddProject}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 px-4 py-2 text-xs font-semibold text-white"
+              >
+                <FolderPlus className="w-3.5 h-3.5" />
+                เพิ่มโครงการแรก
+              </button>
+              <button
+                type="button"
+                onClick={handleRequestReset}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 px-4 py-2 text-xs font-semibold text-slate-700"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                โหลดข้อมูลปี 70
+              </button>
+            </div>
+          </div>
+        ) : (
+          <TimelineBoard
+            board={board}
+            projects={projects}
+            viewMode={viewMode}
+            columnWidthMode={columnWidthMode}
+            paperSize={paperSize}
+            printLayoutMode={printLayoutMode}
+            isPrinting={isPrinting}
+            hasCopiedItem={Boolean(copiedItem)}
+            searchQuery={searchQuery}
+            projectFilter={projectFilter}
+            onFitMetricsChange={handleFitMetricsChange}
+            onRegisterExportTargets={registerExportTargets}
+            onUpdateBoard={handleUpdateBoard}
+            onEditProject={handleOpenEditProject}
+            onDeleteProject={handleRequestDeleteProject}
+            onMoveProject={handleMoveProject}
+            onUpdateProjectAlign={handleUpdateProjectAlign}
+            onAlignAllProjects={handleAlignAllProjects}
+            onAddItem={handleOpenAddItem}
+            onPasteItem={handlePasteItem}
+            onEditItem={handleOpenEditItem}
+            onDuplicateItem={handleDuplicateItem}
+            onCopyItem={handleCopyItem}
+            onDeleteItem={handleDeleteItem}
+            onMoveItem={handleMoveItem}
+            onResizeSpan={handleResizeSpan}
+            onUpdateItemAlign={handleUpdateItemAlign}
+            remoteDrags={remoteDrags}
+            onLocalDragStateChange={handleLocalDragStateChange}
+            onLocalDragMove={emitDragMove}
+            onLocalDragEnd={emitDragEnd}
+          />
+        )}
+      </main>
+
+      {/* Project Create / Edit Modal */}
+      <ProjectModal
+        open={projectModalOpen}
+        project={editingProject}
+        saving={saving}
+        onClose={() => setProjectModalOpen(false)}
+        onSave={handleSaveProject}
+        onRequestDelete={handleRequestDeleteProject}
+      />
+
+      {/* Event Item Create / Edit Modal */}
+      <ItemModal
+        open={itemModalOpen}
+        item={editingItem}
+        defaultProjectId={defaultItemProjectId}
+        defaultMonth={defaultItemMonth}
+        projects={projects}
+        months={board.months}
+        saving={saving}
+        onClose={() => setItemModalOpen(false)}
+        onSave={handleSaveItem}
+        onDuplicate={handleDuplicateItem}
+        onDelete={handleDeleteItemById}
+      />
+
+      {sharedOverlays}
     </div>
   );
 }

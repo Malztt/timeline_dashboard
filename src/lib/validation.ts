@@ -1,4 +1,5 @@
 import type { ItemType, TextAlign, TitleBoxConfig, VerticalAlign } from '@/types/timeline';
+import { MAX_BOARD_MONTHS, MIN_BOARD_MONTHS } from '@/lib/thai-months';
 
 export type ValidationResult<T> =
   | { ok: true; data: T }
@@ -50,9 +51,28 @@ export function isValidMonth(value: unknown): value is number {
   return (
     typeof value === 'number' &&
     Number.isInteger(value) &&
-    value >= 1 &&
-    value <= 12
+    value >= MIN_BOARD_MONTHS &&
+    value <= MAX_BOARD_MONTHS
   );
+}
+
+function validateMonthLabelsArray(value: unknown): ValidationResult<string[]> {
+  if (
+    !Array.isArray(value) ||
+    value.length < MIN_BOARD_MONTHS ||
+    value.length > MAX_BOARD_MONTHS ||
+    !value.every((m) => typeof m === 'string' && m.trim().length > 0)
+  ) {
+    return {
+      ok: false,
+      error: 'Invalid months',
+      details: `months must be an array of ${MIN_BOARD_MONTHS} to ${MAX_BOARD_MONTHS} non-empty strings.`,
+    };
+  }
+  return {
+    ok: true,
+    data: value.map((m) => (m as string).trim()),
+  };
 }
 
 export function isNonNegativeInt(value: unknown): value is number {
@@ -208,18 +228,9 @@ export function validateUpdateBoard(body: unknown): ValidationResult<UpdateBoard
   }
 
   if (body.months !== undefined) {
-    if (
-      !Array.isArray(body.months) ||
-      body.months.length !== 12 ||
-      !body.months.every((m) => typeof m === 'string')
-    ) {
-      return {
-        ok: false,
-        error: 'Invalid months',
-        details: 'months must be an array of exactly 12 strings.',
-      };
-    }
-    out.months = body.months;
+    const validatedMonths = validateMonthLabelsArray(body.months);
+    if (!validatedMonths.ok) return validatedMonths;
+    out.months = validatedMonths.data;
   }
 
   if (body.notes !== undefined) {
@@ -480,7 +491,7 @@ export function validateCreateItem(body: unknown): ValidationResult<CreateItemIn
     return {
       ok: false,
       error: 'Invalid startMonth',
-      details: 'startMonth must be an integer between 1 and 12.',
+      details: 'startMonth must be an integer between 1 and 24.',
     };
   }
 
@@ -489,7 +500,7 @@ export function validateCreateItem(body: unknown): ValidationResult<CreateItemIn
     return {
       ok: false,
       error: 'Invalid endMonth',
-      details: 'endMonth must be an integer between 1 and 12.',
+      details: 'endMonth must be an integer between 1 and 24.',
     };
   }
 
@@ -620,7 +631,7 @@ export function validateUpdateItem(body: unknown): ValidationResult<UpdateItemIn
       return {
         ok: false,
         error: 'Invalid startMonth',
-        details: 'startMonth must be an integer between 1 and 12.',
+        details: 'startMonth must be an integer between 1 and 24.',
       };
     }
     out.startMonth = body.startMonth;
@@ -631,7 +642,7 @@ export function validateUpdateItem(body: unknown): ValidationResult<UpdateItemIn
       return {
         ok: false,
         error: 'Invalid endMonth',
-        details: 'endMonth must be an integer between 1 and 12.',
+        details: 'endMonth must be an integer between 1 and 24.',
       };
     }
     out.endMonth = body.endMonth;
@@ -741,7 +752,7 @@ export function validateMoveItem(body: unknown): ValidationResult<MoveItemInput>
     return {
       ok: false,
       error: 'Invalid targetStartMonth',
-      details: 'targetStartMonth must be an integer between 1 and 12.',
+      details: 'targetStartMonth must be an integer between 1 and 24.',
     };
   }
 
@@ -751,7 +762,7 @@ export function validateMoveItem(body: unknown): ValidationResult<MoveItemInput>
       return {
         ok: false,
         error: 'Invalid targetEndMonth',
-        details: 'targetEndMonth must be an integer between 1 and 12.',
+        details: 'targetEndMonth must be an integer between 1 and 24.',
       };
     }
     if (body.targetEndMonth < body.targetStartMonth) {
@@ -792,6 +803,7 @@ export interface ValidatedCreateBoardInput {
   mode: 'blank' | 'copy' | 'seed';
   name?: string;
   sourceBoardId?: string;
+  months?: string[];
 }
 
 export function validateCreateBoard(
@@ -841,9 +853,16 @@ export function validateCreateBoard(
     };
   }
 
+  let months: string[] | undefined;
+  if (body.months !== undefined) {
+    const validatedMonths = validateMonthLabelsArray(body.months);
+    if (!validatedMonths.ok) return validatedMonths;
+    months = validatedMonths.data;
+  }
+
   return {
     ok: true,
-    data: { mode: rawMode, name, sourceBoardId },
+    data: { mode: rawMode, name, sourceBoardId, months },
   };
 }
 

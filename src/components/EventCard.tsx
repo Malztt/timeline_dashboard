@@ -22,6 +22,7 @@ import { getCardVisualStyle } from './ui-utils';
 interface EventCardContentProps {
   item: TimelineItem;
   compact: boolean;
+  maxMonth?: number;
   readOnly?: boolean;
   floating?: boolean;
   isOverlay?: boolean;
@@ -38,6 +39,7 @@ interface EventCardContentProps {
 export function EventCardContent({
   item,
   compact,
+  maxMonth = 12,
   readOnly = false,
   floating = false,
   isOverlay = false,
@@ -53,7 +55,7 @@ export function EventCardContent({
   const style = getCardVisualStyle(item);
   const isMultiMonth = item.endMonth > item.startMonth;
   const canShrink = isMultiMonth;
-  const canExpand = item.endMonth < 12;
+  const canExpand = item.endMonth < maxMonth;
   const textAlign: TextAlign = item.textAlign ?? 'left';
   const alignClass =
     textAlign === 'center'
@@ -257,6 +259,7 @@ export function EventCardContent({
 interface EventCardProps {
   item: TimelineItem;
   compact: boolean;
+  maxMonth?: number;
   readOnly: boolean;
   spanning?: boolean;
   onEdit: (item: TimelineItem) => void;
@@ -270,6 +273,7 @@ interface EventCardProps {
 export function SortableEventCard({
   item,
   compact,
+  maxMonth = 12,
   readOnly,
   onEdit,
   onResizeSpan,
@@ -309,6 +313,7 @@ export function SortableEventCard({
       <EventCardContent
         item={item}
         compact={compact}
+        maxMonth={maxMonth}
         readOnly={readOnly}
         isDragging={isDragging}
         onClick={() => onEdit(item)}
@@ -325,6 +330,7 @@ export function SortableEventCard({
 export function SpanningEventCard({
   item,
   compact,
+  maxMonth = 12,
   readOnly,
   onEdit,
   onResizeSpan,
@@ -357,6 +363,7 @@ export function SpanningEventCard({
       <EventCardContent
         item={item}
         compact={compact}
+        maxMonth={maxMonth}
         readOnly={readOnly}
         floating
         isDragging={isDragging}
