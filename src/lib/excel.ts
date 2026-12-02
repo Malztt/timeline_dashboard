@@ -11,6 +11,11 @@ import type {
   SeedItemInput,
   SeedProjectInput,
 } from '@/lib/db';
+import {
+  getBoardFontOption,
+  normalizeBoardFontScale,
+  normalizeLeftColWidth,
+} from '@/lib/fonts';
 
 const DEFAULT_MONTHS = [
   'ต.ค.69',
@@ -443,9 +448,25 @@ export async function buildTimelineExcel(
   const monthCount = Math.max(1, monthLabels.length);
   const totalCols = monthCount + 1;
 
+  const fontName = getBoardFontOption(data.board.fontFamily).excelName;
+  const fontScaleRatio = normalizeBoardFontScale(data.board.fontScale) / 100;
+  const scaledFontSize = (basePt: number): number =>
+    Math.max(8, Math.min(22, Math.round(basePt * fontScaleRatio)));
+
+  const projectFontScaleRatio =
+    normalizeBoardFontScale(data.board.projectFontScale) / 100;
+  const scaledProjectFontSize = (basePt: number): number =>
+    Math.max(8, Math.min(22, Math.round(basePt * projectFontScaleRatio)));
+
+  const leftColWidthPct = normalizeLeftColWidth(data.board.leftColWidth);
+  const excelColAWidth = Math.max(
+    20,
+    Math.min(68, Math.round(34 * (leftColWidthPct / 15)))
+  );
+
   // Dynamic columns (Project column + monthCount uniform months)
   ws.columns = [
-    { width: 34 }, // A: Project
+    { width: excelColAWidth }, // A: Project
     ...Array.from({ length: monthCount }, () => ({ width: 18 })),
   ];
 
@@ -460,8 +481,8 @@ export async function buildTimelineExcel(
     const cell = headerRow.getCell(idx + 1);
     cell.value = label;
     cell.font = {
-      name: 'TH SarabunPSK',
-      size: 14,
+      name: fontName,
+      size: idx === 0 ? scaledProjectFontSize(14) : scaledFontSize(14),
       bold: true,
       color: { argb: 'FF0F172A' },
     };
@@ -568,8 +589,8 @@ export async function buildTimelineExcel(
     const cellA = ws.getRow(blockStartRow).getCell(1);
     cellA.value = project.title;
     cellA.font = {
-      name: 'TH SarabunPSK',
-      size: 14,
+      name: fontName,
+      size: scaledProjectFontSize(14),
       bold: true,
       color: { argb: projectTextArgb },
     };
@@ -593,8 +614,8 @@ export async function buildTimelineExcel(
       if (item.dateLabel.trim()) {
         richParts.push({
           font: {
-            name: 'TH SarabunPSK',
-            size: 13,
+            name: fontName,
+            size: scaledFontSize(13),
             bold: true,
             color: { argb: 'FF0F172A' },
           },
@@ -604,8 +625,8 @@ export async function buildTimelineExcel(
       if (item.title.trim()) {
         richParts.push({
           font: {
-            name: 'TH SarabunPSK',
-            size: 12,
+            name: fontName,
+            size: scaledFontSize(12),
             bold: false,
             color: { argb: 'FF1E293B' },
           },
@@ -690,8 +711,8 @@ export async function buildTimelineExcel(
       const cell = noteRow.getCell(1);
       cell.value = note;
       cell.font = {
-        name: 'TH SarabunPSK',
-        size: 12,
+        name: fontName,
+        size: scaledFontSize(12),
         italic: true,
         color: { argb: 'FF334155' },
       };

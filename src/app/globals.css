@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
 @theme inline {
-  --font-sans: var(--font-sarabun), "Sarabun", system-ui, -apple-system, sans-serif;
+  --font-sans: "TH SarabunPSK", "TH Sarabun New", var(--font-sarabun), "Sarabun", system-ui, -apple-system, sans-serif;
 }
 
 :root {
@@ -14,7 +14,7 @@
 }
 
 body {
-  font-family: var(--font-sarabun), "Sarabun", system-ui, -apple-system, sans-serif;
+  font-family: "TH SarabunPSK", "TH Sarabun New", var(--font-sarabun), "Sarabun", system-ui, -apple-system, sans-serif;
   background-color: #f1f5f9;
   color: #0f172a;
 }

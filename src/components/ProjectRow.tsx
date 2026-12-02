@@ -183,6 +183,8 @@ interface ProjectRowProps {
   visibleItems: TimelineItem[];
   monthGridTemplate: string;
   monthCount?: number;
+  leftColWidth?: number;
+  fontKey?: string;
   index: number;
   totalProjects: number;
   compact: boolean;
@@ -209,6 +211,8 @@ export const ProjectRow = React.memo(function ProjectRow({
   visibleItems,
   monthGridTemplate,
   monthCount = 12,
+  leftColWidth = 15,
+  fontKey,
   index,
   totalProjects,
   compact,
@@ -307,7 +311,18 @@ export const ProjectRow = React.memo(function ProjectRow({
     };
 
     measure();
-  }, [spanningRows, compact, monthGridTemplate]);
+
+    let cancelled = false;
+    if (typeof document !== 'undefined' && document.fonts?.ready) {
+      document.fonts.ready.then(() => {
+        if (!cancelled) measure();
+      });
+    }
+
+    return () => {
+      cancelled = true;
+    };
+  }, [spanningRows, compact, monthGridTemplate, fontKey, leftColWidth]);
 
   const fallbackTrackHeight = compact ? 28 : 40;
   const trackGapPx = compact ? 2 : 4;
@@ -336,19 +351,28 @@ export const ProjectRow = React.memo(function ProjectRow({
       data-project-row-id={project.id}
       className="project-row flex items-stretch border-x border-b border-slate-400 break-inside-avoid"
     >
-      {/* Left Project Cell (15%) */}
+      {/* Left Project Cell (dynamic leftColWidth%) */}
       <div
         data-vertical-align={verticalAlign}
-        className={`group/proj relative w-[15%] shrink-0 border-r border-slate-400 flex flex-col ${justifyClass} ${
+        className={`group/proj relative shrink-0 border-r border-slate-400 flex flex-col ${justifyClass} ${
           compact ? 'px-1.5 py-0.5' : 'px-2.5 py-2'
         }`}
-        style={{ backgroundColor: project.color, color: contrastText }}
+        style={{
+          width: `${leftColWidth}%`,
+          backgroundColor: project.color,
+          color: contrastText,
+        }}
       >
         <div
           onClick={readOnly ? undefined : () => onEditProject(project)}
           title={readOnly ? undefined : 'คลิกเพื่อแก้ไขชื่อและสีโครงการ'}
+          style={{
+            fontSize: compact
+              ? 'calc(9.5px * var(--board-project-font-scale, 1))'
+              : 'calc(11.5px * var(--board-project-font-scale, 1))',
+          }}
           className={`whitespace-pre-line font-bold break-words ${
-            compact ? 'text-[9.5px] leading-[1.18]' : 'text-[11.5px] leading-snug'
+            compact ? 'leading-[1.18]' : 'leading-snug'
           } ${readOnly ? '' : 'cursor-pointer hover:underline decoration-current/40'}`}
         >
           {project.title}
@@ -471,10 +495,10 @@ export const ProjectRow = React.memo(function ProjectRow({
         )}
       </div>
 
-      {/* Uniform Month Grid Area (85%) with Floating Spanning Overlay */}
+      {/* Uniform Month Grid Area (100 - leftColWidth%) with Floating Spanning Overlay */}
       <div
-        className="relative w-[85%] shrink-0"
-        style={{ backgroundColor: laneBg }}
+        className="relative shrink-0"
+        style={{ width: `${100 - leftColWidth}%`, backgroundColor: laneBg }}
       >
         {/* Continuous month grid (full-height vertical borders) */}
         <div

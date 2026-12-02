@@ -13,9 +13,19 @@ import {
   RotateCcw,
   Scissors,
   Search,
+  Type,
   Upload,
   X,
 } from 'lucide-react';
+import {
+  BOARD_FONT_OPTIONS,
+  BOARD_FONT_SCALE_STEP,
+  MAX_BOARD_FONT_SCALE,
+  MIN_BOARD_FONT_SCALE,
+  normalizeBoardFontId,
+  normalizeBoardFontScale,
+  type BoardFontId,
+} from '@/lib/fonts';
 import type {
   ProjectWithItems,
   TimelineItem,
@@ -29,6 +39,14 @@ import type {
 
 export type ViewMode = 'edit' | 'preview';
 
+const FONT_SCALE_OPTIONS = Array.from(
+  {
+    length:
+      Math.floor((MAX_BOARD_FONT_SCALE - MIN_BOARD_FONT_SCALE) / BOARD_FONT_SCALE_STEP) + 1,
+  },
+  (_, idx) => MIN_BOARD_FONT_SCALE + idx * BOARD_FONT_SCALE_STEP
+);
+
 interface ToolbarProps {
   activeBoardId: string;
   viewMode: ViewMode;
@@ -38,6 +56,9 @@ interface ToolbarProps {
   fitScale: number;
   pageCount: number;
   hasManualPageBreaks: boolean;
+  fontFamily: BoardFontId;
+  fontScale: number;
+  projectFontScale: number;
   searchQuery: string;
   projectFilter: string;
   projects: ProjectWithItems[];
@@ -52,6 +73,9 @@ interface ToolbarProps {
   onChangeColumnWidthMode: (mode: ColumnWidthMode) => void;
   onChangePaperSize: (paper: PaperSize) => void;
   onChangePrintLayoutMode: (mode: PrintLayoutMode) => void;
+  onChangeFontFamily: (fontFamily: BoardFontId) => void;
+  onChangeFontScale: (fontScale: number) => void;
+  onChangeProjectFontScale: (projectFontScale: number) => void;
   onResetAutoPageBreaks: () => void;
   onClearCopiedItem: () => void;
   onExportPdf: () => void;
@@ -73,6 +97,9 @@ export function Toolbar({
   fitScale,
   pageCount,
   hasManualPageBreaks,
+  fontFamily,
+  fontScale,
+  projectFontScale,
   searchQuery,
   projectFilter,
   projects,
@@ -87,6 +114,9 @@ export function Toolbar({
   onChangeColumnWidthMode,
   onChangePaperSize,
   onChangePrintLayoutMode,
+  onChangeFontFamily,
+  onChangeFontScale,
+  onChangeProjectFontScale,
   onResetAutoPageBreaks,
   onClearCopiedItem,
   onExportPdf,
@@ -101,6 +131,17 @@ export function Toolbar({
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const scalePercent = Math.round(fitScale * 100);
   const paperLabel = paperSize.toUpperCase();
+  const normalizedFontId = normalizeBoardFontId(fontFamily);
+  const normalizedFontScale = normalizeBoardFontScale(fontScale);
+  const normalizedProjectFontScale = normalizeBoardFontScale(projectFontScale);
+  const scaleSelectOptions = FONT_SCALE_OPTIONS.includes(normalizedFontScale)
+    ? FONT_SCALE_OPTIONS
+    : [...FONT_SCALE_OPTIONS, normalizedFontScale].sort((a, b) => a - b);
+  const projectScaleSelectOptions = FONT_SCALE_OPTIONS.includes(
+    normalizedProjectFontScale
+  )
+    ? FONT_SCALE_OPTIONS
+    : [...FONT_SCALE_OPTIONS, normalizedProjectFontScale].sort((a, b) => a - b);
   const hasActiveFilter =
     searchQuery.trim().length > 0 || projectFilter !== 'all';
 
@@ -441,6 +482,141 @@ export function Toolbar({
                 กำลังกรองอยู่ · ล้างตัวกรอง
               </button>
             )}
+
+            {/* Divider */}
+            <span className="hidden sm:inline-block h-4 w-px bg-slate-300 mx-0.5" />
+
+            {/* Font Family Selector */}
+            <div className="inline-flex items-center rounded-lg border border-slate-300 bg-white pl-2 pr-1 py-0.5 focus-within:border-sky-500 focus-within:ring-2 focus-within:ring-sky-500/20">
+              <Type className="w-3.5 h-3.5 text-slate-500 shrink-0 mr-1" />
+              <select
+                value={normalizedFontId}
+                onChange={(e) => onChangeFontFamily(e.target.value as BoardFontId)}
+                aria-label="เลือกแบบฟอนต์"
+                title="เลือกแบบฟอนต์ของตาราง Timeline"
+                className="bg-transparent text-xs font-medium text-slate-800 py-0.5 pr-1 focus:outline-none cursor-pointer"
+              >
+                {BOARD_FONT_OPTIONS.map((opt) => (
+                  <option key={opt.id} value={opt.id}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {/* Timeline Column Font Size Stepper (ช่อง Timeline) */}
+            <div
+              className="inline-flex items-center rounded-lg border border-slate-300 bg-white overflow-hidden"
+              title="ปรับขนาดฟอนต์เฉพาะช่อง Timeline ด้านซ้าย (75%–150%)"
+            >
+              <span className="px-1.5 py-1 text-[10.5px] font-semibold text-slate-500 bg-slate-50 border-r border-slate-200 select-none">
+                ช่อง Timeline
+              </span>
+              <button
+                type="button"
+                disabled={normalizedProjectFontScale <= MIN_BOARD_FONT_SCALE}
+                onClick={() =>
+                  onChangeProjectFontScale(
+                    Math.max(
+                      MIN_BOARD_FONT_SCALE,
+                      normalizedProjectFontScale - BOARD_FONT_SCALE_STEP
+                    )
+                  )
+                }
+                aria-label="ลดขนาดฟอนต์ช่อง Timeline"
+                title={`ลดขนาดฟอนต์ช่อง Timeline (-${BOARD_FONT_SCALE_STEP}%)`}
+                className="px-1.5 py-1 text-[11px] font-bold text-slate-700 hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed border-r border-slate-200 transition-colors"
+              >
+                A-
+              </button>
+              <select
+                value={normalizedProjectFontScale}
+                onChange={(e) => onChangeProjectFontScale(Number(e.target.value))}
+                aria-label="ขนาดฟอนต์ช่อง Timeline"
+                title="เลือกขนาดฟอนต์ช่อง Timeline (75%–150%)"
+                className="bg-transparent px-1 py-1 text-[11px] font-semibold text-slate-800 focus:outline-none cursor-pointer text-center"
+              >
+                {projectScaleSelectOptions.map((pct) => (
+                  <option key={pct} value={pct}>
+                    {pct}%
+                  </option>
+                ))}
+              </select>
+              <button
+                type="button"
+                disabled={normalizedProjectFontScale >= MAX_BOARD_FONT_SCALE}
+                onClick={() =>
+                  onChangeProjectFontScale(
+                    Math.min(
+                      MAX_BOARD_FONT_SCALE,
+                      normalizedProjectFontScale + BOARD_FONT_SCALE_STEP
+                    )
+                  )
+                }
+                aria-label="เพิ่มขนาดฟอนต์ช่อง Timeline"
+                title={`เพิ่มขนาดฟอนต์ช่อง Timeline (+${BOARD_FONT_SCALE_STEP}%)`}
+                className="px-1.5 py-1 text-[11px] font-bold text-slate-700 hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed border-l border-slate-200 transition-colors"
+              >
+                A+
+              </button>
+            </div>
+
+            {/* Event/Month Cells Font Size Stepper (ช่องกิจกรรม) */}
+            <div
+              className="inline-flex items-center rounded-lg border border-slate-300 bg-white overflow-hidden"
+              title="ปรับขนาดฟอนต์ช่องกิจกรรม หัวเดือน และหมายเหตุ (75%–150%)"
+            >
+              <span className="px-1.5 py-1 text-[10.5px] font-semibold text-slate-500 bg-slate-50 border-r border-slate-200 select-none">
+                ช่องกิจกรรม
+              </span>
+              <button
+                type="button"
+                disabled={normalizedFontScale <= MIN_BOARD_FONT_SCALE}
+                onClick={() =>
+                  onChangeFontScale(
+                    Math.max(
+                      MIN_BOARD_FONT_SCALE,
+                      normalizedFontScale - BOARD_FONT_SCALE_STEP
+                    )
+                  )
+                }
+                aria-label="ลดขนาดฟอนต์ช่องกิจกรรม"
+                title={`ลดขนาดฟอนต์ช่องกิจกรรม (-${BOARD_FONT_SCALE_STEP}%)`}
+                className="px-1.5 py-1 text-[11px] font-bold text-slate-700 hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed border-r border-slate-200 transition-colors"
+              >
+                A-
+              </button>
+              <select
+                value={normalizedFontScale}
+                onChange={(e) => onChangeFontScale(Number(e.target.value))}
+                aria-label="ขนาดฟอนต์ช่องกิจกรรม"
+                title="เลือกขนาดฟอนต์ช่องกิจกรรม (75%–150%)"
+                className="bg-transparent px-1 py-1 text-[11px] font-semibold text-slate-800 focus:outline-none cursor-pointer text-center"
+              >
+                {scaleSelectOptions.map((pct) => (
+                  <option key={pct} value={pct}>
+                    {pct}%
+                  </option>
+                ))}
+              </select>
+              <button
+                type="button"
+                disabled={normalizedFontScale >= MAX_BOARD_FONT_SCALE}
+                onClick={() =>
+                  onChangeFontScale(
+                    Math.min(
+                      MAX_BOARD_FONT_SCALE,
+                      normalizedFontScale + BOARD_FONT_SCALE_STEP
+                    )
+                  )
+                }
+                aria-label="เพิ่มขนาดฟอนต์ช่องกิจกรรม"
+                title={`เพิ่มขนาดฟอนต์ช่องกิจกรรม (+${BOARD_FONT_SCALE_STEP}%)`}
+                className="px-1.5 py-1 text-[11px] font-bold text-slate-700 hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed border-l border-slate-200 transition-colors"
+              >
+                A+
+              </button>
+            </div>
           </div>
 
           <div className="text-[11px] text-slate-500 font-medium">

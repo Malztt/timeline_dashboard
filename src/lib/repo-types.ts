@@ -1,4 +1,5 @@
 import type {
+  BoardFontId,
   BoardResponse,
   BoardSettings,
   BoardSummary,
@@ -47,6 +48,10 @@ export interface ReplaceBoardInput {
     notes: string[];
     titleBox?: TitleBoxConfig;
     pageBreaks?: string[];
+    fontFamily?: BoardFontId;
+    fontScale?: number;
+    projectFontScale?: number;
+    leftColWidth?: number;
   };
   projects: SeedProjectInput[];
 }

@@ -38,6 +38,12 @@ import {
   type TimelineItem,
   type VerticalAlign,
 } from '@/types/timeline';
+import {
+  DEFAULT_LEFT_COL_WIDTH,
+  getBoardFontOption,
+  normalizeBoardFontScale,
+  normalizeLeftColWidth,
+} from '@/lib/fonts';
 import type {
   LocalDragBroadcastPayload,
   RemoteDragState,
@@ -289,6 +295,13 @@ export function TimelineBoard({
   const [editingHeader, setEditingHeader] = useState<EditingHeaderKey>(null);
   const [headerDraft, setHeaderDraft] = useState('');
   const [activeDragItem, setActiveDragItem] = useState<TimelineItem | null>(null);
+  const [draftLeftColWidth, setDraftLeftColWidth] = useState<number | null>(null);
+  const leftColResizeRef = useRef<{
+    startX: number;
+    startWidthPct: number;
+    canvasWidthPx: number;
+    latestWidthPct: number;
+  } | null>(null);
 
   // Refs for Edit canvas, A3/A4 Preview viewport, Page 1 FloatingTitleBox canvas, Fit-1-Page, and sheet measurement
   const editCanvasRef = useRef<HTMLDivElement | null>(null);
@@ -352,6 +365,93 @@ export function TimelineBoard({
   );
 
   const monthCount = Math.max(1, board.months.length);
+  const fontOption = getBoardFontOption(board.fontFamily);
+  const fontScalePct = normalizeBoardFontScale(board.fontScale);
+  const fontScaleFactor = fontScalePct / 100;
+  const projectFontScalePct = normalizeBoardFontScale(board.projectFontScale);
+  const projectFontScaleFactor = projectFontScalePct / 100;
+  const persistedLeftColWidth = normalizeLeftColWidth(board.leftColWidth);
+  const effectiveLeftColWidth = draftLeftColWidth ?? persistedLeftColWidth;
+  const fontKey = `${fontOption.id}:${fontScalePct}:${projectFontScalePct}:${effectiveLeftColWidth}`;
+  const boardFontStyle = useMemo(
+    () =>
+      ({
+        fontFamily: fontOption.cssFamily,
+        '--board-font-scale': String(fontScaleFactor),
+        '--board-project-font-scale': String(projectFontScaleFactor),
+      }) as React.CSSProperties,
+    [fontOption.cssFamily, fontScaleFactor, projectFontScaleFactor]
+  );
+
+  // Draggable resize handlers for the leftmost Timeline column (10%..30%, double-click resets to 15%)
+  const handleLeftColResizePointerDown = (
+    e: React.PointerEvent<HTMLDivElement>
+  ) => {
+    if (readOnly) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const canvasWidthPx =
+      editCanvasRef.current?.getBoundingClientRect().width ?? 1280;
+    if (canvasWidthPx <= 0) return;
+    leftColResizeRef.current = {
+      startX: e.clientX,
+      startWidthPct: persistedLeftColWidth,
+      canvasWidthPx,
+      latestWidthPct: persistedLeftColWidth,
+    };
+    setDraftLeftColWidth(persistedLeftColWidth);
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      // ignore pointer capture errors in synthetic events
+    }
+  };
+
+  const handleLeftColResizePointerMove = (
+    e: React.PointerEvent<HTMLDivElement>
+  ) => {
+    const drag = leftColResizeRef.current;
+    if (!drag) return;
+    e.preventDefault();
+    const deltaPct = ((e.clientX - drag.startX) / drag.canvasWidthPx) * 100;
+    const nextWidth = normalizeLeftColWidth(drag.startWidthPct + deltaPct);
+    drag.latestWidthPct = nextWidth;
+    setDraftLeftColWidth(nextWidth);
+  };
+
+  const finishLeftColResize = (
+    e: React.PointerEvent<HTMLDivElement>,
+    commit: boolean
+  ) => {
+    const drag = leftColResizeRef.current;
+    if (!drag) return;
+    leftColResizeRef.current = null;
+    try {
+      if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+        e.currentTarget.releasePointerCapture(e.pointerId);
+      }
+    } catch {
+      // ignore pointer capture release errors
+    }
+    const finalWidth = drag.latestWidthPct;
+    setDraftLeftColWidth(null);
+    if (commit && finalWidth !== persistedLeftColWidth) {
+      void onUpdateBoard({ leftColWidth: finalWidth });
+    }
+  };
+
+  const handleLeftColResizeDoubleClick = (
+    e: React.MouseEvent<HTMLDivElement>
+  ) => {
+    if (readOnly) return;
+    e.preventDefault();
+    e.stopPropagation();
+    leftColResizeRef.current = null;
+    setDraftLeftColWidth(null);
+    if (persistedLeftColWidth !== DEFAULT_LEFT_COL_WIDTH) {
+      void onUpdateBoard({ leftColWidth: DEFAULT_LEFT_COL_WIDTH });
+    }
+  };
 
   // Compute shared dynamic month CSS Grid template (auto-fit by longest text or equal)
   const monthGridTemplate = useMemo(() => {
@@ -898,10 +998,16 @@ export function TimelineBoard({
       data-table-header="true"
       className="flex items-stretch border border-slate-400 bg-slate-200 text-slate-900 font-bold"
     >
-      {/* Left Header (15%) + 1-click Bulk Vertical Align */}
+      {/* Left Header (dynamic leftColWidth%) + 1-click Bulk Vertical Align + Draggable Resizer */}
       <div
-        className={`group/lefthead relative w-[15%] shrink-0 border-r border-slate-400 flex items-center justify-center text-center ${
-          compact ? 'px-1 py-1 text-[10.5px]' : 'px-2 py-2 text-xs'
+        style={{
+          width: `${effectiveLeftColWidth}%`,
+          fontSize: compact
+            ? 'calc(10.5px * var(--board-project-font-scale, 1))'
+            : 'calc(12px * var(--board-project-font-scale, 1))',
+        }}
+        className={`group/lefthead relative shrink-0 border-r border-slate-400 flex items-center justify-center text-center ${
+          compact ? 'px-1 py-1' : 'px-2 py-2'
         }`}
       >
         {allowEdit && editingHeader?.kind === 'leftHeader' ? (
@@ -973,12 +1079,43 @@ export function TimelineBoard({
             </button>
           </div>
         )}
+        {allowEdit && (
+          <div
+            data-left-col-resizer="true"
+            role="separator"
+            aria-orientation="vertical"
+            aria-label="ลากเพื่อปรับความกว้างช่อง Timeline (ดับเบิลคลิกเพื่อรีเซ็ต 15%)"
+            title="ลากซ้าย–ขวาเพื่อปรับความกว้างช่อง Timeline (10%–30%) · ดับเบิลคลิกเพื่อรีเซ็ต 15%"
+            onPointerDown={handleLeftColResizePointerDown}
+            onPointerMove={handleLeftColResizePointerMove}
+            onPointerUp={(e) => finishLeftColResize(e, true)}
+            onPointerCancel={(e) => finishLeftColResize(e, false)}
+            onDoubleClick={handleLeftColResizeDoubleClick}
+            className="no-print print:hidden group/resizer absolute top-0 -right-1 bottom-0 z-30 w-2 cursor-col-resize select-none touch-none flex items-center justify-center"
+          >
+            <span
+              className={`block h-full w-[3px] rounded-full transition-colors ${
+                draftLeftColWidth !== null
+                  ? 'bg-sky-500'
+                  : 'bg-transparent group-hover/resizer:bg-sky-500'
+              }`}
+            />
+            {draftLeftColWidth !== null && (
+              <span className="pointer-events-none absolute -top-7 left-1/2 -translate-x-1/2 rounded bg-sky-600 px-1.5 py-0.5 text-[10px] font-bold text-white shadow-md whitespace-nowrap">
+                {draftLeftColWidth}%
+              </span>
+            )}
+          </div>
+        )}
       </div>
 
-      {/* 12 Fiscal Month Headers (85%, shared gridTemplateColumns) */}
+      {/* Dynamic Month Headers (100 - leftColWidth%, shared gridTemplateColumns) */}
       <div
-        className="w-[85%] shrink-0 grid"
-        style={{ gridTemplateColumns: monthGridTemplate }}
+        className="shrink-0 grid"
+        style={{
+          width: `${100 - effectiveLeftColWidth}%`,
+          gridTemplateColumns: monthGridTemplate,
+        }}
       >
         {board.months.map((monthLabel, idx) => {
           const isEditingThis =
@@ -988,8 +1125,13 @@ export function TimelineBoard({
           return (
             <div
               key={idx}
+              style={{
+                fontSize: compact
+                  ? 'calc(10.5px * var(--board-font-scale, 1))'
+                  : 'calc(12px * var(--board-font-scale, 1))',
+              }}
               className={`border-r border-slate-400/80 last:border-r-0 flex items-center justify-center text-center ${
-                compact ? 'px-0.5 py-1 text-[10.5px]' : 'px-1 py-2 text-xs'
+                compact ? 'px-0.5 py-1' : 'px-1 py-2'
               }`}
             >
               {isEditingThis ? (
@@ -1122,6 +1264,11 @@ export function TimelineBoard({
                 >
                   <div
                     ref={fitOneContentRef}
+                    data-board-font={fontOption.id}
+                    data-board-font-scale={fontScalePct}
+                    data-board-project-font-scale={projectFontScalePct}
+                    data-left-col-width={effectiveLeftColWidth}
+                    style={boardFontStyle}
                     className="relative w-full bg-white text-slate-900 pt-12"
                   >
                     <FloatingTitleBox
@@ -1150,6 +1297,8 @@ export function TimelineBoard({
                             visibleItems={visibleItems}
                             monthGridTemplate={monthGridTemplate}
                             monthCount={monthCount}
+                            leftColWidth={effectiveLeftColWidth}
+                            fontKey={fontKey}
                             index={realIndex}
                             totalProjects={projects.length}
                             compact={true}
@@ -1318,6 +1467,11 @@ export function TimelineBoard({
                           page1CanvasRef.current = el;
                         }
                       }}
+                      data-board-font={fontOption.id}
+                      data-board-font-scale={fontScalePct}
+                      data-board-project-font-scale={projectFontScalePct}
+                      data-left-col-width={effectiveLeftColWidth}
+                      style={boardFontStyle}
                       className={`relative w-full bg-white text-slate-900 ${
                         isFirstPage ? 'pt-12' : ''
                       }`}
@@ -1353,6 +1507,8 @@ export function TimelineBoard({
                               visibleItems={visibleItems}
                               monthGridTemplate={monthGridTemplate}
                               monthCount={monthCount}
+                              leftColWidth={effectiveLeftColWidth}
+                              fontKey={fontKey}
                               index={realIndex}
                               totalProjects={projects.length}
                               compact={true}
@@ -1411,6 +1567,11 @@ export function TimelineBoard({
           >
             <div
               ref={editCanvasRef}
+              data-board-font={fontOption.id}
+              data-board-font-scale={fontScalePct}
+              data-board-project-font-scale={projectFontScalePct}
+              data-left-col-width={effectiveLeftColWidth}
+              style={boardFontStyle}
               className="relative w-full bg-white text-slate-900 pt-16"
             >
               {/* Floating, Draggable & Resizable Title Box */}
@@ -1465,6 +1626,8 @@ export function TimelineBoard({
                         visibleItems={visibleItems}
                         monthGridTemplate={monthGridTemplate}
                         monthCount={monthCount}
+                        leftColWidth={effectiveLeftColWidth}
+                        fontKey={fontKey}
                         index={realIndex}
                         totalProjects={projects.length}
                         compact={false}
@@ -1544,7 +1707,12 @@ export function TimelineBoard({
 
             <DragOverlay dropAnimation={null}>
               {activeDragItem ? (
-                <div className="w-40 pointer-events-none">
+                <div
+                  className="w-40 pointer-events-none"
+                  data-board-font={fontOption.id}
+                  data-board-font-scale={fontScalePct}
+                  style={boardFontStyle}
+                >
                   <EventCardContent
                     item={activeDragItem}
                     compact={false}

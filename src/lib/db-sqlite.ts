@@ -37,6 +37,14 @@ import {
   type TimelineRepository,
 } from '@/lib/repo-types';
 import { getBlankBoardData, getInitialSeedData } from '@/lib/seed';
+import {
+  DEFAULT_BOARD_FONT_ID,
+  DEFAULT_BOARD_FONT_SCALE,
+  DEFAULT_LEFT_COL_WIDTH,
+  normalizeBoardFontId,
+  normalizeBoardFontScale,
+  normalizeLeftColWidth,
+} from '@/lib/fonts';
 import { MAX_BOARD_MONTHS, MIN_BOARD_MONTHS } from '@/lib/thai-months';
 
 interface BoardRow {
@@ -50,6 +58,10 @@ interface BoardRow {
   notes_json: string;
   title_box_json: string | null;
   page_breaks_json: string | null;
+  font_family: string | null;
+  font_scale: number | null;
+  project_font_scale: number | null;
+  left_col_width: number | null;
   updated_at: string;
 }
 
@@ -137,6 +149,10 @@ function mapBoardRow(row: BoardRow): BoardSettings {
     notes: JSON.parse(row.notes_json) as string[],
     titleBox: parseTitleBox(row.title_box_json),
     pageBreaks: parsePageBreaks(row.page_breaks_json),
+    fontFamily: normalizeBoardFontId(row.font_family),
+    fontScale: normalizeBoardFontScale(row.font_scale),
+    projectFontScale: normalizeBoardFontScale(row.project_font_scale),
+    leftColWidth: normalizeLeftColWidth(row.left_col_width),
     updatedAt: row.updated_at,
   };
 }
@@ -267,6 +283,10 @@ function initSchema(db: Database.Database): void {
       notes_json TEXT NOT NULL,
       title_box_json TEXT NOT NULL DEFAULT '${defaultTitleBoxJson}',
       page_breaks_json TEXT NOT NULL DEFAULT '[]',
+      font_family TEXT NOT NULL DEFAULT '${DEFAULT_BOARD_FONT_ID}',
+      font_scale INTEGER NOT NULL DEFAULT ${DEFAULT_BOARD_FONT_SCALE},
+      project_font_scale INTEGER NOT NULL DEFAULT ${DEFAULT_BOARD_FONT_SCALE},
+      left_col_width REAL NOT NULL DEFAULT ${DEFAULT_LEFT_COL_WIDTH},
       updated_at TEXT NOT NULL
     );
 
@@ -303,6 +323,31 @@ function initSchema(db: Database.Database): void {
     CREATE INDEX IF NOT EXISTS idx_timeline_items_project_month_order
       ON timeline_items(project_id, start_month, sort_order);
   `);
+
+  // Safe auto-migration: add font_family & font_scale columns to boards if missing
+  const boardColumns = db.prepare('PRAGMA table_info(boards)').all() as {
+    name: string;
+  }[];
+  if (!boardColumns.some((col) => col.name === 'font_family')) {
+    db.exec(
+      `ALTER TABLE boards ADD COLUMN font_family TEXT NOT NULL DEFAULT '${DEFAULT_BOARD_FONT_ID}'`
+    );
+  }
+  if (!boardColumns.some((col) => col.name === 'font_scale')) {
+    db.exec(
+      `ALTER TABLE boards ADD COLUMN font_scale INTEGER NOT NULL DEFAULT ${DEFAULT_BOARD_FONT_SCALE}`
+    );
+  }
+  if (!boardColumns.some((col) => col.name === 'project_font_scale')) {
+    db.exec(
+      `ALTER TABLE boards ADD COLUMN project_font_scale INTEGER NOT NULL DEFAULT ${DEFAULT_BOARD_FONT_SCALE}`
+    );
+  }
+  if (!boardColumns.some((col) => col.name === 'left_col_width')) {
+    db.exec(
+      `ALTER TABLE boards ADD COLUMN left_col_width REAL NOT NULL DEFAULT ${DEFAULT_LEFT_COL_WIDTH}`
+    );
+  }
 
   // Safe auto-migration: add board_id & vertical_align columns to projects if missing
   const projectColumns = db.prepare('PRAGMA table_info(projects)').all() as {
@@ -433,8 +478,19 @@ function insertFullBoardInTx(
   };
 
   const existingBoard = db
-    .prepare('SELECT tab_name, sort_order FROM boards WHERE id = ?')
-    .get(options.boardId) as { tab_name: string; sort_order: number } | undefined;
+    .prepare(
+      'SELECT tab_name, sort_order, font_family, font_scale, project_font_scale, left_col_width FROM boards WHERE id = ?'
+    )
+    .get(options.boardId) as
+    | {
+        tab_name: string;
+        sort_order: number;
+        font_family: string | null;
+        font_scale: number | null;
+        project_font_scale: number | null;
+        left_col_width: number | null;
+      }
+    | undefined;
 
   const tabName =
     options.tabName?.trim() ||
@@ -446,6 +502,18 @@ function insertFullBoardInTx(
     options.sortOrder !== undefined
       ? options.sortOrder
       : (existingBoard?.sort_order ?? 0);
+  const fontFamily = normalizeBoardFontId(
+    data.board.fontFamily ?? existingBoard?.font_family
+  );
+  const fontScale = normalizeBoardFontScale(
+    data.board.fontScale ?? existingBoard?.font_scale
+  );
+  const projectFontScale = normalizeBoardFontScale(
+    data.board.projectFontScale ?? existingBoard?.project_font_scale
+  );
+  const leftColWidth = normalizeLeftColWidth(
+    data.board.leftColWidth ?? existingBoard?.left_col_width
+  );
 
   // Cascade deletes timeline_items for projects belonging to this board
   db.prepare('DELETE FROM projects WHERE board_id = ?').run(options.boardId);
@@ -454,8 +522,8 @@ function insertFullBoardInTx(
   const pageBreaks = dedupePageBreaks(data.board.pageBreaks);
 
   db.prepare(
-    `INSERT INTO boards (id, tab_name, sort_order, title, left_header, right_header, months_json, notes_json, title_box_json, page_breaks_json, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    `INSERT INTO boards (id, tab_name, sort_order, title, left_header, right_header, months_json, notes_json, title_box_json, page_breaks_json, font_family, font_scale, project_font_scale, left_col_width, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
   ).run(
     options.boardId,
     tabName,
@@ -467,6 +535,10 @@ function insertFullBoardInTx(
     JSON.stringify(data.board.notes),
     JSON.stringify(titleBox),
     JSON.stringify(pageBreaks),
+    fontFamily,
+    fontScale,
+    projectFontScale,
+    leftColWidth,
     now
   );
 
@@ -600,8 +672,8 @@ export function createBoard(input: CreateBoardInput): BoardSummary {
       const targetMonthCount = customMonths ? customMonths.length : null;
 
       db.prepare(
-        `INSERT INTO boards (id, tab_name, sort_order, title, left_header, right_header, months_json, notes_json, title_box_json, page_breaks_json, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        `INSERT INTO boards (id, tab_name, sort_order, title, left_header, right_header, months_json, notes_json, title_box_json, page_breaks_json, font_family, font_scale, project_font_scale, left_col_width, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       ).run(
         newBoardId,
         tabName,
@@ -613,6 +685,10 @@ export function createBoard(input: CreateBoardInput): BoardSummary {
         sourceBoard.notes_json,
         sourceBoard.title_box_json ?? JSON.stringify(DEFAULT_TITLE_BOX),
         JSON.stringify(remappedPageBreaks),
+        normalizeBoardFontId(sourceBoard.font_family),
+        normalizeBoardFontScale(sourceBoard.font_scale),
+        normalizeBoardFontScale(sourceBoard.project_font_scale),
+        normalizeLeftColWidth(sourceBoard.left_col_width),
         now
       );
 
@@ -854,10 +930,26 @@ export function updateBoardSettings(
     patch.pageBreaks !== undefined
       ? JSON.stringify(patch.pageBreaks)
       : JSON.stringify(parsePageBreaks(current.page_breaks_json));
+  const fontFamily =
+    patch.fontFamily !== undefined
+      ? normalizeBoardFontId(patch.fontFamily)
+      : normalizeBoardFontId(current.font_family);
+  const fontScale =
+    patch.fontScale !== undefined
+      ? normalizeBoardFontScale(patch.fontScale)
+      : normalizeBoardFontScale(current.font_scale);
+  const projectFontScale =
+    patch.projectFontScale !== undefined
+      ? normalizeBoardFontScale(patch.projectFontScale)
+      : normalizeBoardFontScale(current.project_font_scale);
+  const leftColWidth =
+    patch.leftColWidth !== undefined
+      ? normalizeLeftColWidth(patch.leftColWidth)
+      : normalizeLeftColWidth(current.left_col_width);
 
   db.prepare(
     `UPDATE boards
-     SET tab_name = ?, title = ?, left_header = ?, right_header = ?, months_json = ?, notes_json = ?, title_box_json = ?, page_breaks_json = ?, updated_at = ?
+     SET tab_name = ?, title = ?, left_header = ?, right_header = ?, months_json = ?, notes_json = ?, title_box_json = ?, page_breaks_json = ?, font_family = ?, font_scale = ?, project_font_scale = ?, left_col_width = ?, updated_at = ?
      WHERE id = ?`
   ).run(
     tabName,
@@ -868,6 +960,10 @@ export function updateBoardSettings(
     notesJson,
     titleBoxJson,
     pageBreaksJson,
+    fontFamily,
+    fontScale,
+    projectFontScale,
+    leftColWidth,
     now,
     id
   );

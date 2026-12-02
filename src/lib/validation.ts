@@ -1,4 +1,18 @@
-import type { ItemType, TextAlign, TitleBoxConfig, VerticalAlign } from '@/types/timeline';
+import type {
+  BoardFontId,
+  ItemType,
+  TextAlign,
+  TitleBoxConfig,
+  VerticalAlign,
+} from '@/types/timeline';
+import {
+  BOARD_FONT_OPTIONS,
+  isValidBoardFontId,
+  MAX_BOARD_FONT_SCALE,
+  MAX_LEFT_COL_WIDTH,
+  MIN_BOARD_FONT_SCALE,
+  MIN_LEFT_COL_WIDTH,
+} from '@/lib/fonts';
 import { MAX_BOARD_MONTHS, MIN_BOARD_MONTHS } from '@/lib/thai-months';
 
 export type ValidationResult<T> =
@@ -190,6 +204,10 @@ export interface UpdateBoardInput {
   notes?: string[];
   titleBox?: TitleBoxPatch;
   pageBreaks?: string[];
+  fontFamily?: BoardFontId;
+  fontScale?: number;
+  projectFontScale?: number;
+  leftColWidth?: number;
 }
 
 export function validateUpdateBoard(body: unknown): ValidationResult<UpdateBoardInput> {
@@ -271,6 +289,56 @@ export function validateUpdateBoard(body: unknown): ValidationResult<UpdateBoard
       }
     }
     out.pageBreaks = deduped;
+  }
+
+  if (body.fontFamily !== undefined) {
+    if (!isValidBoardFontId(body.fontFamily)) {
+      return {
+        ok: false,
+        error: 'Invalid fontFamily',
+        details: `fontFamily must be one of: ${BOARD_FONT_OPTIONS.map((o) => o.id).join(', ')}.`,
+      };
+    }
+    out.fontFamily = body.fontFamily;
+  }
+
+  if (body.fontScale !== undefined) {
+    if (!isFiniteNumberInRange(body.fontScale, MIN_BOARD_FONT_SCALE, MAX_BOARD_FONT_SCALE)) {
+      return {
+        ok: false,
+        error: 'Invalid fontScale',
+        details: `fontScale must be a finite number between ${MIN_BOARD_FONT_SCALE} and ${MAX_BOARD_FONT_SCALE}.`,
+      };
+    }
+    out.fontScale = Math.round(body.fontScale);
+  }
+
+  if (body.projectFontScale !== undefined) {
+    if (
+      !isFiniteNumberInRange(
+        body.projectFontScale,
+        MIN_BOARD_FONT_SCALE,
+        MAX_BOARD_FONT_SCALE
+      )
+    ) {
+      return {
+        ok: false,
+        error: 'Invalid projectFontScale',
+        details: `projectFontScale must be a finite number between ${MIN_BOARD_FONT_SCALE} and ${MAX_BOARD_FONT_SCALE}.`,
+      };
+    }
+    out.projectFontScale = Math.round(body.projectFontScale);
+  }
+
+  if (body.leftColWidth !== undefined) {
+    if (!isFiniteNumberInRange(body.leftColWidth, MIN_LEFT_COL_WIDTH, MAX_LEFT_COL_WIDTH)) {
+      return {
+        ok: false,
+        error: 'Invalid leftColWidth',
+        details: `leftColWidth must be a finite number between ${MIN_LEFT_COL_WIDTH} and ${MAX_LEFT_COL_WIDTH}.`,
+      };
+    }
+    out.leftColWidth = Math.round(body.leftColWidth * 10) / 10;
   }
 
   return { ok: true, data: out };

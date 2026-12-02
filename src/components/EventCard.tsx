@@ -242,7 +242,14 @@ export function EventCardContent({
       )}
 
       {/* Card Body */}
-      <div className={`${compact ? 'text-[9px]' : 'text-[10.5px]'} ${alignClass}`}>
+      <div
+        className={alignClass}
+        style={{
+          fontSize: compact
+            ? 'calc(9px * var(--board-font-scale, 1))'
+            : 'calc(10.5px * var(--board-font-scale, 1))',
+        }}
+      >
         {item.dateLabel && (
           <div className="font-bold break-words">{item.dateLabel}</div>
         )}

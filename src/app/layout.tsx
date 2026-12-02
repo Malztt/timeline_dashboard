@@ -1,5 +1,11 @@
 import type { Metadata } from 'next';
-import { Sarabun } from 'next/font/google';
+import {
+  IBM_Plex_Sans_Thai,
+  Kanit,
+  Noto_Sans_Thai,
+  Prompt,
+  Sarabun,
+} from 'next/font/google';
 import './globals.css';
 
 const sarabun = Sarabun({
@@ -8,6 +14,42 @@ const sarabun = Sarabun({
   variable: '--font-sarabun',
   display: 'swap',
 });
+
+const prompt = Prompt({
+  subsets: ['thai', 'latin'],
+  weight: ['400', '500', '600', '700'],
+  variable: '--font-prompt',
+  display: 'swap',
+});
+
+const kanit = Kanit({
+  subsets: ['thai', 'latin'],
+  weight: ['400', '500', '600', '700'],
+  variable: '--font-kanit',
+  display: 'swap',
+});
+
+const notoSansThai = Noto_Sans_Thai({
+  subsets: ['thai', 'latin'],
+  weight: ['400', '500', '600', '700'],
+  variable: '--font-noto-sans-thai',
+  display: 'swap',
+});
+
+const ibmPlexSansThai = IBM_Plex_Sans_Thai({
+  subsets: ['thai', 'latin'],
+  weight: ['400', '500', '600', '700'],
+  variable: '--font-ibm-plex-sans-thai',
+  display: 'swap',
+});
+
+const fontVariableClasses = [
+  sarabun.variable,
+  prompt.variable,
+  kanit.variable,
+  notoSansThai.variable,
+  ibmPlexSansThai.variable,
+].join(' ');
 
 export const metadata: Metadata = {
   title: 'Timeline Dashboard — แผนการสอบคัดเลือก (A3 Landscape)',
@@ -21,7 +63,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="th" className={sarabun.variable}>
+    <html lang="th" className={fontVariableClasses}>
       <body className="font-sans antialiased bg-slate-100 text-slate-900 min-h-screen">
         {children}
       </body>

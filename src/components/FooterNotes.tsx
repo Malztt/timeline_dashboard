@@ -91,9 +91,12 @@ export function FooterNotes({
             <p
               onClick={() => startEdit(idx)}
               title={readOnly ? undefined : 'คลิกเพื่อแก้ไขหมายเหตุ'}
+              style={{
+                fontSize: compact
+                  ? 'calc(9.5px * var(--board-font-scale, 1))'
+                  : 'calc(11px * var(--board-font-scale, 1))',
+              }}
               className={`flex-1 leading-snug text-slate-800 ${
-                compact ? 'text-[9.5px]' : 'text-[11px]'
-              } ${
                 idx === 0 ? 'font-semibold text-rose-700' : 'text-slate-700'
               } ${
                 readOnly

@@ -55,7 +55,7 @@ Returns the complete timeline board: settings, ordered projects, and each projec
 ```
 
 ### `PATCH /api/board`
-Partially updates board metadata (title, headers, 12 month labels, footer notes, floating `titleBox`).
+Partially updates board metadata (title, headers, month labels, footer notes, floating `titleBox`, `pageBreaks`, `fontFamily`, `fontScale`).
 
 **Request Body (all fields optional):**
 ```json
@@ -63,7 +63,7 @@ Partially updates board metadata (title, headers, 12 month labels, footer notes,
   "title": "string",
   "leftHeader": "string",
   "rightHeader": "string",
-  "months": ["string (12 items exactly)"],
+  "months": ["string (1..24 items)"],
   "notes": ["string"],
   "titleBox": {
     "x": 28,
@@ -74,10 +74,14 @@ Partially updates board metadata (title, headers, 12 month labels, footer notes,
     "textColor": "#FFFFFF",
     "align": "center"
   },
-  "pageBreaks": ["project-id-starting-page-2"]
+  "pageBreaks": ["project-id-starting-page-2"],
+  "fontFamily": "thsarabunpsk | sarabun | prompt | kanit | noto-sans-thai | ibm-plex-sans-thai",
+  "fontScale": 100,
+  "projectFontScale": 100,
+  "leftColWidth": 15
 }
 ```
-- Validation: if `months` is provided, it must be an array of exactly 12 strings. If `notes` is provided, it must be an array of strings. If `pageBreaks` is provided, it must be an array of non-empty strings (project IDs). If `titleBox` is provided, validate numeric bounds (`x`: `0..95`, `y`: `0..95`, `width`: `15..100`, `fontSize`: `11..32`), valid `#RRGGBB` hex colors (`bgColor`, `textColor`), and `align` in `'left' | 'center' | 'right'`.
+- Validation: `fontFamily` (optional) must be one of `'thsarabunpsk' | 'sarabun' | 'prompt' | 'kanit' | 'noto-sans-thai' | 'ibm-plex-sans-thai'` (defaults to `'thsarabunpsk'`). `fontScale` (optional, controls month headers / event cards / footer) and `projectFontScale` (optional, controls the leftmost `Timeline` column header & project titles independently) must be finite numbers between `75` and `150` (defaults to `100`). `leftColWidth` (optional, percentage width of the leftmost `Timeline` column) must be a finite number between `10` and `30` (defaults to `15`). If `months` is provided, 1..24 non-empty strings. If `notes` is provided, array of strings. If `pageBreaks` is provided, array of non-empty project IDs. If `titleBox` is provided, validate numeric bounds (`x`: `0..95`, `y`: `0..95`, `width`: `15..100`, `fontSize`: `11..32`), valid `#RRGGBB` hex colors (`bgColor`, `textColor`), and `align` in `'left' | 'center' | 'right'`.
 
 **Response `200 OK`:**
 ```json

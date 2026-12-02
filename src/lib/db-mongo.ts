@@ -3,6 +3,7 @@ import { MongoClient, type Collection, type Db } from 'mongodb';
 import {
   DEFAULT_BOARD_ID,
   DEFAULT_TITLE_BOX,
+  type BoardFontId,
   type BoardResponse,
   type BoardSettings,
   type BoardSummary,
@@ -36,6 +37,11 @@ import {
   type TimelineRepository,
 } from '@/lib/repo-types';
 import { getBlankBoardData, getInitialSeedData } from '@/lib/seed';
+import {
+  normalizeBoardFontId,
+  normalizeBoardFontScale,
+  normalizeLeftColWidth,
+} from '@/lib/fonts';
 import { MAX_BOARD_MONTHS, MIN_BOARD_MONTHS } from '@/lib/thai-months';
 
 interface BoardSettingsDoc {
@@ -49,6 +55,10 @@ interface BoardSettingsDoc {
   notes: string[];
   titleBox: TitleBoxConfig;
   pageBreaks: string[];
+  fontFamily?: BoardFontId;
+  fontScale?: number;
+  projectFontScale?: number;
+  leftColWidth?: number;
   updatedAt: string;
 }
 
@@ -193,6 +203,10 @@ function mapBoardDoc(doc: BoardSettingsDoc): BoardSettings {
     notes: Array.isArray(doc.notes) ? doc.notes : [],
     titleBox: { ...DEFAULT_TITLE_BOX, ...(doc.titleBox ?? {}) },
     pageBreaks: dedupePageBreaks(doc.pageBreaks),
+    fontFamily: normalizeBoardFontId(doc.fontFamily),
+    fontScale: normalizeBoardFontScale(doc.fontScale),
+    projectFontScale: normalizeBoardFontScale(doc.projectFontScale),
+    leftColWidth: normalizeLeftColWidth(doc.leftColWidth),
     updatedAt: doc.updatedAt,
   };
 }
@@ -290,7 +304,15 @@ function mapItemDoc(doc: TimelineItemDoc): TimelineItem {
 
 function buildDocsFromReplaceInput(
   data: ReplaceBoardInput,
-  options: { boardId: string; tabName?: string; sortOrder?: number }
+  options: {
+    boardId: string;
+    tabName?: string;
+    sortOrder?: number;
+    fontFamily?: BoardFontId;
+    fontScale?: number;
+    projectFontScale?: number;
+    leftColWidth?: number;
+  }
 ): {
   boardDoc: BoardSettingsDoc;
   projectDocs: ProjectDoc[];
@@ -312,6 +334,14 @@ function buildDocsFromReplaceInput(
     notes: [...data.board.notes],
     titleBox: { ...DEFAULT_TITLE_BOX, ...(data.board.titleBox ?? {}) },
     pageBreaks: dedupePageBreaks(data.board.pageBreaks),
+    fontFamily: normalizeBoardFontId(data.board.fontFamily ?? options.fontFamily),
+    fontScale: normalizeBoardFontScale(data.board.fontScale ?? options.fontScale),
+    projectFontScale: normalizeBoardFontScale(
+      data.board.projectFontScale ?? options.projectFontScale
+    ),
+    leftColWidth: normalizeLeftColWidth(
+      data.board.leftColWidth ?? options.leftColWidth
+    ),
     updatedAt: now,
   };
 
@@ -561,6 +591,10 @@ export async function createBoard(input: CreateBoardInput): Promise<BoardSummary
       notes: [...sourceBoard.notes],
       titleBox: { ...DEFAULT_TITLE_BOX, ...(sourceBoard.titleBox ?? {}) },
       pageBreaks: remappedPageBreaks,
+      fontFamily: normalizeBoardFontId(sourceBoard.fontFamily),
+      fontScale: normalizeBoardFontScale(sourceBoard.fontScale),
+      projectFontScale: normalizeBoardFontScale(sourceBoard.projectFontScale),
+      leftColWidth: normalizeLeftColWidth(sourceBoard.leftColWidth),
       updatedAt: now,
     };
 
@@ -745,6 +779,22 @@ export async function updateBoardSettings(
       patch.pageBreaks !== undefined
         ? dedupePageBreaks(patch.pageBreaks)
         : dedupePageBreaks(current.pageBreaks),
+    fontFamily:
+      patch.fontFamily !== undefined
+        ? normalizeBoardFontId(patch.fontFamily)
+        : normalizeBoardFontId(current.fontFamily),
+    fontScale:
+      patch.fontScale !== undefined
+        ? normalizeBoardFontScale(patch.fontScale)
+        : normalizeBoardFontScale(current.fontScale),
+    projectFontScale:
+      patch.projectFontScale !== undefined
+        ? normalizeBoardFontScale(patch.projectFontScale)
+        : normalizeBoardFontScale(current.projectFontScale),
+    leftColWidth:
+      patch.leftColWidth !== undefined
+        ? normalizeLeftColWidth(patch.leftColWidth)
+        : normalizeLeftColWidth(current.leftColWidth),
     updatedAt: now,
   };
 
@@ -1222,6 +1272,10 @@ export async function replaceAllBoardData(
     boardId: id,
     tabName: existingBoard ? defaultTabNameFor(existingBoard) : undefined,
     sortOrder: existingBoard?.sortOrder ?? 0,
+    fontFamily: existingBoard?.fontFamily,
+    fontScale: existingBoard?.fontScale,
+    projectFontScale: existingBoard?.projectFontScale,
+    leftColWidth: existingBoard?.leftColWidth,
   });
 
   const existingProjects = await projects

@@ -1,3 +1,7 @@
+import type { BoardFontId } from '@/lib/fonts';
+
+export type { BoardFontId };
+
 export type ItemType = 'normal' | 'range' | 'meeting';
 
 export type VerticalAlign = 'top' | 'middle' | 'bottom';
@@ -52,6 +56,10 @@ export interface BoardSettings {
   notes: string[];
   titleBox: TitleBoxConfig;
   pageBreaks: string[]; // Project IDs before which a new A3 page starts
+  fontFamily: BoardFontId;
+  fontScale: number; // 75..150, default 100
+  projectFontScale: number; // 75..150, default 100 (leftmost Timeline column)
+  leftColWidth: number; // 10..30 (% of board width), default 15
   updatedAt: string;
 }
 

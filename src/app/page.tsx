@@ -42,6 +42,11 @@ import type {
   PrintLayoutMode,
 } from '@/components/ui-utils';
 import { exportSheetsToPdf } from '@/lib/pdf-client';
+import {
+  normalizeBoardFontId,
+  normalizeBoardFontScale,
+  type BoardFontId,
+} from '@/lib/fonts';
 import { useRealtimeSync } from '@/hooks/useRealtimeSync';
 
 type AppView = 'hub' | 'board';
@@ -264,6 +269,25 @@ export default function TimelineDashboardPage() {
   const pendingRemoteRefreshRef = useRef(false);
   const clientIdRef = useRef<string>('');
   const refreshInProgressRef = useRef(false);
+  const fontScaleDebounceRef = useRef<number | null>(null);
+  const pendingFontPatchRef = useRef<{
+    fontScale?: number;
+    projectFontScale?: number;
+  }>({});
+
+  const clearPendingFontScaleTimer = useCallback(() => {
+    if (fontScaleDebounceRef.current !== null) {
+      window.clearTimeout(fontScaleDebounceRef.current);
+      fontScaleDebounceRef.current = null;
+    }
+    pendingFontPatchRef.current = {};
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      clearPendingFontScaleTimer();
+    };
+  }, [clearPendingFontScaleTimer]);
 
   useEffect(() => {
     viewRef.current = view;
@@ -629,16 +653,18 @@ export default function TimelineDashboardPage() {
 
   // Navigation Handlers (Hub <-> Table & Tab Switching)
   const handleGoHome = useCallback(() => {
+    clearPendingFontScaleTimer();
     viewRef.current = 'hub';
     setView('hub');
     setViewMode('edit');
     setCopiedItem(null);
     syncUrl({ view: 'hub' }, 'push');
     void fetchBoardsList(false);
-  }, [fetchBoardsList, syncUrl]);
+  }, [clearPendingFontScaleTimer, fetchBoardsList, syncUrl]);
 
   const handleOpenBoardFromHub = useCallback(
     async (boardId: string) => {
+      clearPendingFontScaleTimer();
       viewRef.current = 'board';
       setView('board');
       setViewMode('edit');
@@ -651,7 +677,7 @@ export default function TimelineDashboardPage() {
       const alreadyLoaded = boardRef.current !== null;
       await fetchBoard(boardId, { isSwitch: alreadyLoaded, urlMode: 'none' });
     },
-    [fetchBoard, syncUrl]
+    [clearPendingFontScaleTimer, fetchBoard, syncUrl]
   );
 
   const handleSelectBoard = useCallback(
@@ -659,6 +685,7 @@ export default function TimelineDashboardPage() {
       if (nextBoardId === activeBoardIdRef.current && viewRef.current === 'board') {
         return;
       }
+      clearPendingFontScaleTimer();
       setSearchQuery('');
       setProjectFilter('all');
       setCopiedItem(null);
@@ -667,7 +694,7 @@ export default function TimelineDashboardPage() {
       syncUrl({ view: 'board', boardId: nextBoardId }, 'push');
       await fetchBoard(nextBoardId, { isSwitch: true, urlMode: 'none' });
     },
-    [fetchBoard, syncUrl]
+    [clearPendingFontScaleTimer, fetchBoard, syncUrl]
   );
 
   const createNewBoardTab = useCallback(
@@ -955,7 +982,10 @@ export default function TimelineDashboardPage() {
 
   // Stable Board Settings update callback
   const handleUpdateBoard = useCallback(
-    async (patch: Partial<BoardSettings>) => {
+    async (
+      patch: Partial<BoardSettings>,
+      options?: { silentToast?: boolean }
+    ) => {
       const currentBoard = boardRef.current;
       if (!currentBoard) return;
       const prevBoard = currentBoard;
@@ -981,7 +1011,9 @@ export default function TimelineDashboardPage() {
         }
         const data = (await res.json()) as { board: BoardSettings };
         setBoard(data.board);
-        pushToast('success', 'บันทึกเรียบร้อย');
+        if (!options?.silentToast) {
+          pushToast('success', 'บันทึกเรียบร้อย');
+        }
       } catch (err) {
         setBoard(prevBoard);
         pushToast(
@@ -991,6 +1023,83 @@ export default function TimelineDashboardPage() {
       }
     },
     [apiFetch, pushToast]
+  );
+
+  const handleChangeFontFamily = useCallback(
+    (fontFamily: BoardFontId) => {
+      const normalized = normalizeBoardFontId(fontFamily);
+      void handleUpdateBoard({ fontFamily: normalized });
+    },
+    [handleUpdateBoard]
+  );
+
+  const scheduleDebouncedFontPatch = useCallback(
+    (patch: { fontScale?: number; projectFontScale?: number }) => {
+      const targetBoardId = activeBoardIdRef.current;
+      // Optimistic immediate UI update (0ms lag)
+      setBoard((prev) =>
+        prev && prev.id === targetBoardId ? { ...prev, ...patch } : prev
+      );
+      pendingFontPatchRef.current = {
+        ...pendingFontPatchRef.current,
+        ...patch,
+      };
+      if (fontScaleDebounceRef.current !== null) {
+        window.clearTimeout(fontScaleDebounceRef.current);
+      }
+      fontScaleDebounceRef.current = window.setTimeout(() => {
+        fontScaleDebounceRef.current = null;
+        const mergedPatch = { ...pendingFontPatchRef.current };
+        pendingFontPatchRef.current = {};
+        if (
+          activeBoardIdRef.current !== targetBoardId ||
+          Object.keys(mergedPatch).length === 0
+        ) {
+          return;
+        }
+        void (async () => {
+          try {
+            const res = await apiFetch('/api/board', {
+              method: 'PATCH',
+              headers: {
+                'Content-Type': 'application/json',
+                'x-board-id': targetBoardId,
+              },
+              body: JSON.stringify(mergedPatch),
+            });
+            if (!res.ok) {
+              throw new Error(
+                await readErrorMessage(res, 'บันทึกขนาดฟอนต์ไม่สำเร็จ')
+              );
+            }
+          } catch (err) {
+            pushToast(
+              'error',
+              err instanceof Error ? err.message : 'บันทึกขนาดฟอนต์ไม่สำเร็จ'
+            );
+          }
+        })();
+      }, 250);
+    },
+    [apiFetch, pushToast]
+  );
+
+  const handleChangeFontScale = useCallback(
+    (nextScale: number) => {
+      scheduleDebouncedFontPatch({
+        fontScale: normalizeBoardFontScale(nextScale),
+      });
+    },
+    [scheduleDebouncedFontPatch]
+  );
+
+  const handleChangeProjectFontScale = useCallback(
+    (nextScale: number) => {
+      scheduleDebouncedFontPatch({
+        projectFontScale: normalizeBoardFontScale(nextScale),
+      });
+    },
+    [scheduleDebouncedFontPatch]
   );
 
   const handleResetAutoPageBreaks = useCallback(() => {
@@ -1766,6 +1875,9 @@ export default function TimelineDashboardPage() {
         fitScale={fitScale}
         pageCount={pageCount}
         hasManualPageBreaks={(board.pageBreaks ?? []).length > 0}
+        fontFamily={normalizeBoardFontId(board.fontFamily)}
+        fontScale={normalizeBoardFontScale(board.fontScale)}
+        projectFontScale={normalizeBoardFontScale(board.projectFontScale)}
         searchQuery={searchQuery}
         projectFilter={projectFilter}
         projects={projects}
@@ -1780,6 +1892,9 @@ export default function TimelineDashboardPage() {
         onChangeColumnWidthMode={setColumnWidthMode}
         onChangePaperSize={setPaperSize}
         onChangePrintLayoutMode={setPrintLayoutMode}
+        onChangeFontFamily={handleChangeFontFamily}
+        onChangeFontScale={handleChangeFontScale}
+        onChangeProjectFontScale={handleChangeProjectFontScale}
         onResetAutoPageBreaks={handleResetAutoPageBreaks}
         onClearCopiedItem={handleClearCopiedItem}
         onExportPdf={handleExportPdf}
