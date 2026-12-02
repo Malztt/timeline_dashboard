@@ -89,11 +89,13 @@ interface PresenceMembersRaw {
 }
 
 interface UseRealtimeSyncOptions {
+  /** Active timeline board ID */
+  boardId: string;
   /** Latest known board.updatedAt from the loaded board state */
   boardUpdatedAt: string | null;
   /** Pause incoming polling checks while the local user is dragging or editing */
   isPaused: boolean;
-  /** Called when another client updated the board */
+  /** Called when another client updated a board or the board list */
   onRemoteBoardUpdated: (event: BoardUpdatedEvent) => void;
 }
 
@@ -107,6 +109,7 @@ export interface UseRealtimeSyncResult {
 }
 
 export function useRealtimeSync({
+  boardId,
   boardUpdatedAt,
   isPaused,
   onRemoteBoardUpdated,
@@ -131,10 +134,15 @@ export function useRealtimeSync({
 
   const channelRef = useRef<PresenceChannel | null>(null);
   const lastDragSentAtRef = useRef<number>(0);
+  const boardIdRef = useRef<string>(boardId);
   const lastKnownUpdatedAtRef = useRef<string | null>(boardUpdatedAt);
   const isPausedRef = useRef<boolean>(isPaused);
   const onRemoteUpdatedRef = useRef(onRemoteBoardUpdated);
   const clientEventsDisabledRef = useRef<boolean>(false);
+
+  useEffect(() => {
+    boardIdRef.current = boardId;
+  }, [boardId]);
 
   useEffect(() => {
     lastKnownUpdatedAtRef.current = boardUpdatedAt;
@@ -337,15 +345,20 @@ export function useRealtimeSync({
   // Lightweight Smart Polling fallback (active when Pusher is not connected)
   const checkVersionOnce = useCallback(async () => {
     if (document.visibilityState !== 'visible' || isPausedRef.current) return;
+    const activeBoardId = boardIdRef.current;
     try {
-      const res = await fetch('/api/board/version', { cache: 'no-store' });
+      const res = await fetch(
+        `/api/board/version?boardId=${encodeURIComponent(activeBoardId)}`,
+        { cache: 'no-store' }
+      );
       if (!res.ok) return;
       const data = (await res.json()) as { updatedAt?: string };
       if (!data.updatedAt) return;
       const known = lastKnownUpdatedAtRef.current;
-      if (known && data.updatedAt !== known) {
+      if (known && data.updatedAt !== known && boardIdRef.current === activeBoardId) {
         onRemoteUpdatedRef.current({
           clientId: null,
+          boardId: activeBoardId,
           reason: 'poll',
           updatedAt: data.updatedAt,
         });
@@ -385,6 +398,7 @@ export function useRealtimeSync({
 
     const eventData: RemoteDragState = {
       ...payload,
+      boardId: payload.boardId ?? boardIdRef.current,
       clientId: identity.id,
       userName: identity.name,
       userColor: identity.color,
@@ -415,8 +429,11 @@ export function useRealtimeSync({
   }, []);
 
   const remoteDrags = useMemo(
-    () => Object.values(remoteDragMap),
-    [remoteDragMap]
+    () =>
+      Object.values(remoteDragMap).filter(
+        (drag) => !drag.boardId || drag.boardId === boardId
+      ),
+    [remoteDragMap, boardId]
   );
 
   return {

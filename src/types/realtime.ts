@@ -1,4 +1,4 @@
-import type { ItemType } from './timeline';
+import type { ItemType, TextAlign } from './timeline';
 
 export const REALTIME_CHANNEL = 'presence-timeline-board';
 
@@ -18,12 +18,14 @@ export interface PresenceUser {
 
 export interface BoardUpdatedEvent {
   clientId: string | null;
+  boardId?: string;
   reason: string;
   updatedAt: string;
 }
 
 export interface RemoteDragState {
   clientId: string;
+  boardId?: string;
   userName: string;
   userColor: string;
   itemId: string;
@@ -31,6 +33,7 @@ export interface RemoteDragState {
   itemDateLabel: string;
   itemType: ItemType;
   itemCustomColor: string | null;
+  itemTextAlign?: TextAlign;
   /** Horizontal position in % of the board canvas (0..100) */
   xPct: number;
   /** Vertical position in % of the board canvas (0..100) */
@@ -41,11 +44,13 @@ export interface RemoteDragState {
 }
 
 export interface LocalDragBroadcastPayload {
+  boardId?: string;
   itemId: string;
   itemTitle: string;
   itemDateLabel: string;
   itemType: ItemType;
   itemCustomColor: string | null;
+  itemTextAlign?: TextAlign;
   xPct: number;
   yPct: number;
   targetProjectId?: string;

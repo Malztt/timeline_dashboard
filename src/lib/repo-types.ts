@@ -1,8 +1,10 @@
 import type {
   BoardResponse,
   BoardSettings,
+  BoardSummary,
   ItemType,
   ProjectWithItems,
+  TextAlign,
   TimelineItem,
   TitleBoxConfig,
   VerticalAlign,
@@ -24,6 +26,7 @@ export interface SeedItemInput {
   title: string;
   type: ItemType;
   customColor: string | null;
+  textAlign?: TextAlign;
 }
 
 export interface SeedProjectInput {
@@ -48,6 +51,12 @@ export interface ReplaceBoardInput {
   projects: SeedProjectInput[];
 }
 
+export interface CreateBoardInput {
+  mode: 'blank' | 'copy' | 'seed';
+  name?: string;
+  sourceBoardId?: string;
+}
+
 export type ProjectWithoutItems = Omit<ProjectWithItems, 'items'>;
 
 export type StorageKind = 'mongodb' | 'sqlite';
@@ -60,23 +69,30 @@ export interface StorageHealth {
 
 /** Contract shared by the SQLite and MongoDB repositories. Errors are thrown as ApiError. */
 export interface TimelineRepository {
-  getBoardResponse(): Promise<BoardResponse>;
-  getBoardVersion(): Promise<string>;
-  touchBoardUpdatedAt(): Promise<string>;
-  updateBoardSettings(patch: UpdateBoardInput): Promise<BoardSettings>;
-  createProject(input: CreateProjectInput): Promise<ProjectWithItems>;
+  listBoards(): Promise<BoardSummary[]>;
+  createBoard(input: CreateBoardInput): Promise<BoardSummary>;
+  renameBoard(boardId: string, tabName: string): Promise<BoardSummary>;
+  deleteBoard(boardId: string): Promise<string>;
+  getBoardResponse(boardId?: string): Promise<BoardResponse>;
+  getBoardVersion(boardId?: string): Promise<string>;
+  touchBoardUpdatedAt(boardId?: string): Promise<string>;
+  updateBoardSettings(patch: UpdateBoardInput, boardId?: string): Promise<BoardSettings>;
+  createProject(input: CreateProjectInput, boardId?: string): Promise<ProjectWithItems>;
   updateProject(id: string, patch: UpdateProjectInput): Promise<ProjectWithoutItems>;
-  updateAllProjectsVerticalAlign(verticalAlign: VerticalAlign): Promise<VerticalAlign>;
+  updateAllProjectsVerticalAlign(
+    verticalAlign: VerticalAlign,
+    boardId?: string
+  ): Promise<VerticalAlign>;
   deleteProject(id: string): Promise<string>;
-  reorderProjects(orderedIds: string[]): Promise<string[]>;
+  reorderProjects(orderedIds: string[], boardId?: string): Promise<string[]>;
   createItem(input: CreateItemInput): Promise<TimelineItem>;
   updateItem(id: string, patch: UpdateItemInput): Promise<TimelineItem>;
   deleteItem(id: string): Promise<string>;
   moveItem(
     input: MoveItemInput
   ): Promise<{ item: TimelineItem; affectedProjectIds: string[] }>;
-  replaceAllBoardData(data: ReplaceBoardInput): Promise<BoardResponse>;
-  resetBoardToSeed(): Promise<BoardResponse>;
+  replaceAllBoardData(data: ReplaceBoardInput, boardId?: string): Promise<BoardResponse>;
+  resetBoardToSeed(boardId?: string): Promise<BoardResponse>;
   checkHealth(): Promise<StorageHealth>;
 }
 
@@ -88,6 +104,11 @@ export function normalizeItemType(raw: unknown): ItemType {
 export function normalizeVerticalAlign(raw: unknown): VerticalAlign {
   if (raw === 'top' || raw === 'middle' || raw === 'bottom') return raw;
   return 'middle';
+}
+
+export function normalizeTextAlign(raw: unknown): TextAlign {
+  if (raw === 'left' || raw === 'center' || raw === 'right') return raw;
+  return 'left';
 }
 
 export function dedupePageBreaks(raw: unknown): string[] {

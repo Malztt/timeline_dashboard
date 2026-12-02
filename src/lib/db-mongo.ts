@@ -1,11 +1,14 @@
 import crypto from 'node:crypto';
 import { MongoClient, type Collection, type Db } from 'mongodb';
 import {
+  DEFAULT_BOARD_ID,
   DEFAULT_TITLE_BOX,
   type BoardResponse,
   type BoardSettings,
+  type BoardSummary,
   type ItemType,
   type ProjectWithItems,
+  type TextAlign,
   type TimelineItem,
   type TitleBoxConfig,
   type VerticalAlign,
@@ -23,16 +26,20 @@ import {
   autoSyncItemType,
   dedupePageBreaks,
   normalizeItemType,
+  normalizeTextAlign,
   normalizeVerticalAlign,
+  type CreateBoardInput,
   type ProjectWithoutItems,
   type ReplaceBoardInput,
   type StorageHealth,
   type TimelineRepository,
 } from '@/lib/repo-types';
-import { getInitialSeedData } from '@/lib/seed';
+import { getBlankBoardData, getInitialSeedData } from '@/lib/seed';
 
 interface BoardSettingsDoc {
-  _id: 'default';
+  _id: string;
+  tabName?: string;
+  sortOrder?: number;
   title: string;
   leftHeader: string;
   rightHeader: string;
@@ -46,6 +53,7 @@ interface BoardSettingsDoc {
 interface ProjectDoc {
   _id: string;
   id: string;
+  boardId?: string;
   sortOrder: number;
   title: string;
   color: string;
@@ -66,6 +74,7 @@ interface TimelineItemDoc {
   title: string;
   type: ItemType;
   customColor: string | null;
+  textAlign?: TextAlign;
   createdAt: string;
   updatedAt: string;
 }
@@ -159,8 +168,22 @@ async function getRawCollections(): Promise<Collections> {
   };
 }
 
+function resolveBoardId(boardId?: string): string {
+  const trimmed = boardId?.trim();
+  return trimmed ? trimmed : DEFAULT_BOARD_ID;
+}
+
+function defaultTabNameFor(doc: { _id: string; tabName?: string; title?: string }): string {
+  if (doc.tabName && doc.tabName.trim().length > 0) return doc.tabName.trim();
+  if (doc._id === DEFAULT_BOARD_ID) return 'Timeline หลัก';
+  const firstLine = (doc.title ?? '').split('\n')[0]?.trim();
+  return firstLine ? firstLine.slice(0, 40) : 'Timeline ใหม่';
+}
+
 function mapBoardDoc(doc: BoardSettingsDoc): BoardSettings {
   return {
+    id: doc._id,
+    tabName: defaultTabNameFor(doc),
     title: doc.title,
     leftHeader: doc.leftHeader,
     rightHeader: doc.rightHeader,
@@ -168,6 +191,16 @@ function mapBoardDoc(doc: BoardSettingsDoc): BoardSettings {
     notes: Array.isArray(doc.notes) ? doc.notes : [],
     titleBox: { ...DEFAULT_TITLE_BOX, ...(doc.titleBox ?? {}) },
     pageBreaks: dedupePageBreaks(doc.pageBreaks),
+    updatedAt: doc.updatedAt,
+  };
+}
+
+function mapBoardSummary(doc: BoardSettingsDoc): BoardSummary {
+  return {
+    id: doc._id,
+    tabName: defaultTabNameFor(doc),
+    title: doc.title,
+    sortOrder: typeof doc.sortOrder === 'number' ? doc.sortOrder : 0,
     updatedAt: doc.updatedAt,
   };
 }
@@ -194,17 +227,27 @@ function mapItemDoc(doc: TimelineItemDoc): TimelineItem {
     title: doc.title ?? '',
     type: normalizeItemType(doc.type),
     customColor: doc.customColor ?? null,
+    textAlign: normalizeTextAlign(doc.textAlign),
   };
 }
 
-function buildDocsFromReplaceInput(data: ReplaceBoardInput): {
+function buildDocsFromReplaceInput(
+  data: ReplaceBoardInput,
+  options: { boardId: string; tabName?: string; sortOrder?: number }
+): {
   boardDoc: BoardSettingsDoc;
   projectDocs: ProjectDoc[];
   itemDocs: TimelineItemDoc[];
 } {
   const now = new Date().toISOString();
   const boardDoc: BoardSettingsDoc = {
-    _id: 'default',
+    _id: options.boardId,
+    tabName:
+      options.tabName?.trim() ||
+      (options.boardId === DEFAULT_BOARD_ID
+        ? 'Timeline หลัก'
+        : data.board.title.split('\n')[0]?.trim().slice(0, 40) || 'Timeline ใหม่'),
+    sortOrder: options.sortOrder ?? 0,
     title: data.board.title,
     leftHeader: data.board.leftHeader,
     rightHeader: data.board.rightHeader,
@@ -224,6 +267,7 @@ function buildDocsFromReplaceInput(data: ReplaceBoardInput): {
     projectDocs.push({
       _id: projectId,
       id: projectId,
+      boardId: options.boardId,
       sortOrder,
       title: proj.title,
       color: proj.color,
@@ -246,6 +290,7 @@ function buildDocsFromReplaceInput(data: ReplaceBoardInput): {
         title: item.title ?? '',
         type: normalizeItemType(item.type),
         customColor: item.customColor ?? null,
+        textAlign: normalizeTextAlign(item.textAlign),
         createdAt: now,
         updatedAt: now,
       });
@@ -274,16 +319,26 @@ async function ensureReady(): Promise<Collections> {
   ) {
     const initPromise = (async () => {
       await Promise.all([
+        cols.projects.createIndex({ boardId: 1, sortOrder: 1 }),
         cols.projects.createIndex({ sortOrder: 1 }),
         cols.items.createIndex({ projectId: 1, startMonth: 1, sortOrder: 1 }),
       ]);
 
-      const existing = await cols.boardSettings.findOne({ _id: 'default' });
-      if (!existing) {
+      // Safe backward-compatible backfill for existing single-board databases
+      await cols.projects.updateMany(
+        { boardId: { $exists: false } },
+        { $set: { boardId: DEFAULT_BOARD_ID } }
+      );
+
+      const boardCount = await cols.boardSettings.countDocuments();
+      if (boardCount === 0) {
         const seed = getInitialSeedData();
-        const { boardDoc, projectDocs, itemDocs } = buildDocsFromReplaceInput(seed);
+        const { boardDoc, projectDocs, itemDocs } = buildDocsFromReplaceInput(seed, {
+          boardId: DEFAULT_BOARD_ID,
+          tabName: 'Timeline หลัก',
+          sortOrder: 0,
+        });
         try {
-          // Atomic singleton insert: if two cold starts race, only one wins and seeds projects/items.
           await cols.boardSettings.insertOne(boardDoc);
         } catch (err) {
           if (isDuplicateKeyError(err)) {
@@ -297,6 +352,11 @@ async function ensureReady(): Promise<Collections> {
         if (itemDocs.length > 0) {
           await cols.items.insertMany(itemDocs);
         }
+      } else {
+        await cols.boardSettings.updateOne(
+          { _id: DEFAULT_BOARD_ID, tabName: { $exists: false } },
+          { $set: { tabName: 'Timeline หลัก', sortOrder: 0 } }
+        );
       }
     })().catch((err) => {
       if (globalForMongo.__timelineMongoReadyPromise === initPromise) {
@@ -314,20 +374,203 @@ async function ensureReady(): Promise<Collections> {
   return cols;
 }
 
-export async function getBoardResponse(): Promise<BoardResponse> {
+export async function listBoards(): Promise<BoardSummary[]> {
+  const { boardSettings } = await ensureReady();
+  const docs = await boardSettings
+    .find({})
+    .sort({ sortOrder: 1, _id: 1 })
+    .toArray();
+  return docs.map(mapBoardSummary);
+}
+
+export async function createBoard(input: CreateBoardInput): Promise<BoardSummary> {
   const { boardSettings, projects, items } = await ensureReady();
+  const existingBoards = await boardSettings
+    .find({}, { projection: { sortOrder: 1 } })
+    .sort({ sortOrder: -1 })
+    .limit(1)
+    .toArray();
+  const nextSortOrder =
+    existingBoards.length > 0 && typeof existingBoards[0].sortOrder === 'number'
+      ? existingBoards[0].sortOrder + 1
+      : 1;
 
-  const [boardDoc, projectDocs, itemDocs] = await Promise.all([
-    boardSettings.findOne({ _id: 'default' }),
-    projects.find({}).sort({ sortOrder: 1, createdAt: 1, id: 1 }).toArray(),
-    items.find({}).sort({ startMonth: 1, sortOrder: 1, createdAt: 1, id: 1 }).toArray(),
-  ]);
+  const newBoardId = `board_${crypto.randomUUID().slice(0, 12)}`;
+  const now = new Date().toISOString();
 
-  if (!boardDoc) {
-    // Re-seed defensively if board_settings was manually deleted while process stayed warm
-    globalForMongo.__timelineMongoReadyPromise = undefined;
-    return getBoardResponse();
+  if (input.mode === 'copy') {
+    const sourceId = resolveBoardId(input.sourceBoardId);
+    const sourceBoard = await boardSettings.findOne({ _id: sourceId });
+    if (!sourceBoard) {
+      throw new ApiError(404, 'Board not found', `No board found with id "${sourceId}".`);
+    }
+
+    const sourceProjects = await projects
+      .find({ boardId: sourceId })
+      .sort({ sortOrder: 1, createdAt: 1, id: 1 })
+      .toArray();
+    const sourceProjectIds = sourceProjects.map((p) => p.id);
+    const sourceItems =
+      sourceProjectIds.length > 0
+        ? await items
+            .find({ projectId: { $in: sourceProjectIds } })
+            .sort({ startMonth: 1, sortOrder: 1, createdAt: 1, id: 1 })
+            .toArray()
+        : [];
+
+    const projectIdMap = new Map<string, string>();
+    const newProjects: ProjectDoc[] = sourceProjects.map((p) => {
+      const nextId = crypto.randomUUID();
+      projectIdMap.set(p.id, nextId);
+      return {
+        ...p,
+        _id: nextId,
+        id: nextId,
+        boardId: newBoardId,
+        createdAt: now,
+        updatedAt: now,
+      };
+    });
+
+    const newItems: TimelineItemDoc[] = sourceItems
+      .filter((item) => projectIdMap.has(item.projectId))
+      .map((item) => {
+        const nextItemId = crypto.randomUUID();
+        return {
+          ...item,
+          _id: nextItemId,
+          id: nextItemId,
+          projectId: projectIdMap.get(item.projectId)!,
+          textAlign: normalizeTextAlign(item.textAlign),
+          createdAt: now,
+          updatedAt: now,
+        };
+      });
+
+    const remappedPageBreaks = dedupePageBreaks(sourceBoard.pageBreaks)
+      .map((oldId) => projectIdMap.get(oldId))
+      .filter((id): id is string => Boolean(id));
+
+    const tabName =
+      input.name?.trim() || `${defaultTabNameFor(sourceBoard)} (สำเนา)`;
+
+    const newBoardDoc: BoardSettingsDoc = {
+      _id: newBoardId,
+      tabName,
+      sortOrder: nextSortOrder,
+      title: sourceBoard.title,
+      leftHeader: sourceBoard.leftHeader,
+      rightHeader: sourceBoard.rightHeader,
+      months: [...sourceBoard.months],
+      notes: [...sourceBoard.notes],
+      titleBox: { ...DEFAULT_TITLE_BOX, ...(sourceBoard.titleBox ?? {}) },
+      pageBreaks: remappedPageBreaks,
+      updatedAt: now,
+    };
+
+    await boardSettings.insertOne(newBoardDoc);
+    if (newProjects.length > 0) await projects.insertMany(newProjects);
+    if (newItems.length > 0) await items.insertMany(newItems);
+    return mapBoardSummary(newBoardDoc);
   }
+
+  const templateData =
+    input.mode === 'seed'
+      ? getInitialSeedData()
+      : getBlankBoardData(input.name);
+  const tabName =
+    input.name?.trim() ||
+    (input.mode === 'seed'
+      ? `Timeline ปี 70 (${nextSortOrder + 1})`
+      : `Timeline ${nextSortOrder + 1}`);
+
+  const { boardDoc, projectDocs, itemDocs } = buildDocsFromReplaceInput(
+    templateData,
+    { boardId: newBoardId, tabName, sortOrder: nextSortOrder }
+  );
+
+  await boardSettings.insertOne(boardDoc);
+  if (projectDocs.length > 0) await projects.insertMany(projectDocs);
+  if (itemDocs.length > 0) await items.insertMany(itemDocs);
+  return mapBoardSummary(boardDoc);
+}
+
+export async function renameBoard(
+  boardId: string,
+  tabName: string
+): Promise<BoardSummary> {
+  const { boardSettings } = await ensureReady();
+  const id = resolveBoardId(boardId);
+  const existing = await boardSettings.findOne({ _id: id });
+  if (!existing) {
+    throw new ApiError(404, 'Board not found', `No board found with id "${id}".`);
+  }
+  const now = new Date().toISOString();
+  const nextName = tabName.trim().slice(0, 80);
+  await boardSettings.updateOne(
+    { _id: id },
+    { $set: { tabName: nextName, updatedAt: now } }
+  );
+  return mapBoardSummary({ ...existing, tabName: nextName, updatedAt: now });
+}
+
+export async function deleteBoard(boardId: string): Promise<string> {
+  const { boardSettings, projects, items } = await ensureReady();
+  const id = resolveBoardId(boardId);
+  const total = await boardSettings.countDocuments();
+  if (total <= 1) {
+    throw new ApiError(
+      400,
+      'Cannot delete last board',
+      'ต้องมีหน้า Timeline อย่างน้อย 1 หน้า'
+    );
+  }
+
+  const existing = await boardSettings.findOne({ _id: id });
+  if (!existing) {
+    throw new ApiError(404, 'Board not found', `No board found with id "${id}".`);
+  }
+
+  const boardProjects = await projects
+    .find({ boardId: id }, { projection: { id: 1 } })
+    .toArray();
+  const projectIds = boardProjects.map((p) => p.id);
+
+  if (projectIds.length > 0) {
+    await items.deleteMany({ projectId: { $in: projectIds } });
+    await projects.deleteMany({ boardId: id });
+  }
+  await boardSettings.deleteOne({ _id: id });
+  return id;
+}
+
+export async function getBoardResponse(boardId?: string): Promise<BoardResponse> {
+  const { boardSettings, projects, items } = await ensureReady();
+  const id = resolveBoardId(boardId);
+
+  let boardDoc = await boardSettings.findOne({ _id: id });
+  if (!boardDoc) {
+    // Fallback to first available board if requested board was deleted
+    boardDoc = await boardSettings.findOne({}, { sort: { sortOrder: 1, _id: 1 } });
+  }
+  if (!boardDoc) {
+    globalForMongo.__timelineMongoReadyPromise = undefined;
+    return getBoardResponse(DEFAULT_BOARD_ID);
+  }
+
+  const resolvedId = boardDoc._id;
+  const projectDocs = await projects
+    .find({ boardId: resolvedId })
+    .sort({ sortOrder: 1, createdAt: 1, id: 1 })
+    .toArray();
+  const projectIds = projectDocs.map((p) => p.id);
+  const itemDocs =
+    projectIds.length > 0
+      ? await items
+          .find({ projectId: { $in: projectIds } })
+          .sort({ startMonth: 1, sortOrder: 1, createdAt: 1, id: 1 })
+          .toArray()
+      : [];
 
   const itemsByProject = new Map<string, TimelineItem[]>();
   for (const doc of itemDocs) {
@@ -352,12 +595,14 @@ export async function getBoardResponse(): Promise<BoardResponse> {
 }
 
 export async function updateBoardSettings(
-  patch: UpdateBoardInput
+  patch: UpdateBoardInput,
+  boardId?: string
 ): Promise<BoardSettings> {
   const { boardSettings } = await ensureReady();
-  const current = await boardSettings.findOne({ _id: 'default' });
+  const id = resolveBoardId(boardId);
+  const current = await boardSettings.findOne({ _id: id });
   if (!current) {
-    throw new ApiError(500, 'Board settings not initialized');
+    throw new ApiError(404, 'Board not found', `No board found with id "${id}".`);
   }
 
   const now = new Date().toISOString();
@@ -367,7 +612,9 @@ export async function updateBoardSettings(
       : { ...DEFAULT_TITLE_BOX, ...(current.titleBox ?? {}) };
 
   const updatedDoc: BoardSettingsDoc = {
-    _id: 'default',
+    _id: id,
+    tabName: patch.tabName !== undefined ? patch.tabName : defaultTabNameFor(current),
+    sortOrder: typeof current.sortOrder === 'number' ? current.sortOrder : 0,
     title: patch.title !== undefined ? patch.title : current.title,
     leftHeader: patch.leftHeader !== undefined ? patch.leftHeader : current.leftHeader,
     rightHeader: patch.rightHeader !== undefined ? patch.rightHeader : current.rightHeader,
@@ -381,14 +628,16 @@ export async function updateBoardSettings(
     updatedAt: now,
   };
 
-  await boardSettings.replaceOne({ _id: 'default' }, updatedDoc, { upsert: true });
+  await boardSettings.replaceOne({ _id: id }, updatedDoc, { upsert: true });
   return mapBoardDoc(updatedDoc);
 }
 
 export async function createProject(
-  input: CreateProjectInput
+  input: CreateProjectInput,
+  boardId?: string
 ): Promise<ProjectWithItems> {
   const { projects } = await ensureReady();
+  const targetBoardId = resolveBoardId(boardId);
   const now = new Date().toISOString();
   const id = crypto.randomUUID();
 
@@ -397,7 +646,7 @@ export async function createProject(
     sortOrder = input.sortOrder;
   } else {
     const last = await projects
-      .find({}, { projection: { sortOrder: 1 } })
+      .find({ boardId: targetBoardId }, { projection: { sortOrder: 1 } })
       .sort({ sortOrder: -1 })
       .limit(1)
       .toArray();
@@ -407,6 +656,7 @@ export async function createProject(
   const doc: ProjectDoc = {
     _id: id,
     id,
+    boardId: targetBoardId,
     sortOrder,
     title: input.title,
     color: input.color,
@@ -450,28 +700,34 @@ export async function updateProject(
 }
 
 export async function updateAllProjectsVerticalAlign(
-  verticalAlign: VerticalAlign
+  verticalAlign: VerticalAlign,
+  boardId?: string
 ): Promise<VerticalAlign> {
   const { projects } = await ensureReady();
+  const targetBoardId = resolveBoardId(boardId);
   const normalized = normalizeVerticalAlign(verticalAlign);
   const now = new Date().toISOString();
-  await projects.updateMany({}, { $set: { verticalAlign: normalized, updatedAt: now } });
+  await projects.updateMany(
+    { boardId: targetBoardId },
+    { $set: { verticalAlign: normalized, updatedAt: now } }
+  );
   return normalized;
 }
 
 export async function deleteProject(id: string): Promise<string> {
   const { boardSettings, projects, items } = await ensureReady();
-  const res = await projects.deleteOne({ _id: id });
-  if (res.deletedCount === 0) {
+  const existing = await projects.findOne({ _id: id });
+  if (!existing) {
     throw new ApiError(404, 'Project not found', `No project found with id "${id}".`);
   }
+  const projectBoardId = resolveBoardId(existing.boardId);
 
-  // Cascade delete items
+  await projects.deleteOne({ _id: id });
   await items.deleteMany({ projectId: id });
 
-  // Re-index remaining projects' sortOrder 0..N-1
+  // Re-index remaining projects in the same board
   const remaining = await projects
-    .find({}, { projection: { _id: 1 } })
+    .find({ boardId: projectBoardId }, { projection: { _id: 1 } })
     .sort({ sortOrder: 1, createdAt: 1, id: 1 })
     .toArray();
   if (remaining.length > 0) {
@@ -485,14 +741,14 @@ export async function deleteProject(id: string): Promise<string> {
     );
   }
 
-  // Prune deleted project ID from board_settings.pageBreaks if present
-  const boardDoc = await boardSettings.findOne({ _id: 'default' });
+  // Prune deleted project ID from board's pageBreaks if present
+  const boardDoc = await boardSettings.findOne({ _id: projectBoardId });
   if (boardDoc) {
     const currentBreaks = dedupePageBreaks(boardDoc.pageBreaks);
     const filteredBreaks = currentBreaks.filter((breakId) => breakId !== id);
     if (filteredBreaks.length !== currentBreaks.length) {
       await boardSettings.updateOne(
-        { _id: 'default' },
+        { _id: projectBoardId },
         { $set: { pageBreaks: filteredBreaks, updatedAt: new Date().toISOString() } }
       );
     }
@@ -501,12 +757,16 @@ export async function deleteProject(id: string): Promise<string> {
   return id;
 }
 
-export async function reorderProjects(orderedIds: string[]): Promise<string[]> {
+export async function reorderProjects(
+  orderedIds: string[],
+  boardId?: string
+): Promise<string[]> {
   const { projects } = await ensureReady();
+  const targetBoardId = resolveBoardId(boardId);
   const now = new Date().toISOString();
 
   const existingRows = await projects
-    .find({}, { projection: { _id: 1, id: 1 } })
+    .find({ boardId: targetBoardId }, { projection: { _id: 1, id: 1 } })
     .sort({ sortOrder: 1, createdAt: 1, id: 1 })
     .toArray();
   const existingSet = new Set(existingRows.map((r) => r.id));
@@ -584,6 +844,7 @@ export async function createItem(input: CreateItemInput): Promise<TimelineItem> 
     title: input.title,
     type: normalizeItemType(input.type),
     customColor: input.customColor,
+    textAlign: normalizeTextAlign(input.textAlign),
     createdAt: now,
     updatedAt: now,
   };
@@ -647,6 +908,10 @@ export async function updateItem(
   const type = autoSyncItemType(baseType, startMonth, endMonth, patch.type);
   const customColor =
     patch.customColor !== undefined ? patch.customColor : existing.customColor;
+  const textAlign =
+    patch.textAlign !== undefined
+      ? normalizeTextAlign(patch.textAlign)
+      : normalizeTextAlign(existing.textAlign);
   const now = new Date().toISOString();
 
   const updateFields: Partial<TimelineItemDoc> = {
@@ -658,6 +923,7 @@ export async function updateItem(
     title,
     type,
     customColor,
+    textAlign,
     updatedAt: now,
   };
 
@@ -813,13 +1079,28 @@ export async function moveItem(input: MoveItemInput): Promise<{
 }
 
 export async function replaceAllBoardData(
-  data: ReplaceBoardInput
+  data: ReplaceBoardInput,
+  boardId?: string
 ): Promise<BoardResponse> {
   const { boardSettings, projects, items } = await ensureReady();
-  const { boardDoc, projectDocs, itemDocs } = buildDocsFromReplaceInput(data);
+  const id = resolveBoardId(boardId);
+  const existingBoard = await boardSettings.findOne({ _id: id });
+  const { boardDoc, projectDocs, itemDocs } = buildDocsFromReplaceInput(data, {
+    boardId: id,
+    tabName: existingBoard ? defaultTabNameFor(existingBoard) : undefined,
+    sortOrder: existingBoard?.sortOrder ?? 0,
+  });
 
-  await Promise.all([items.deleteMany({}), projects.deleteMany({})]);
-  await boardSettings.replaceOne({ _id: 'default' }, boardDoc, { upsert: true });
+  const existingProjects = await projects
+    .find({ boardId: id }, { projection: { id: 1 } })
+    .toArray();
+  const existingProjectIds = existingProjects.map((p) => p.id);
+
+  if (existingProjectIds.length > 0) {
+    await items.deleteMany({ projectId: { $in: existingProjectIds } });
+  }
+  await projects.deleteMany({ boardId: id });
+  await boardSettings.replaceOne({ _id: id }, boardDoc, { upsert: true });
 
   if (projectDocs.length > 0) {
     await projects.insertMany(projectDocs);
@@ -828,27 +1109,29 @@ export async function replaceAllBoardData(
     await items.insertMany(itemDocs);
   }
 
-  return getBoardResponse();
+  return getBoardResponse(id);
 }
 
-export async function resetBoardToSeed(): Promise<BoardResponse> {
-  return replaceAllBoardData(getInitialSeedData());
+export async function resetBoardToSeed(boardId?: string): Promise<BoardResponse> {
+  return replaceAllBoardData(getInitialSeedData(), boardId);
 }
 
-export async function getBoardVersion(): Promise<string> {
+export async function getBoardVersion(boardId?: string): Promise<string> {
   const { boardSettings } = await ensureReady();
+  const id = resolveBoardId(boardId);
   const doc = await boardSettings.findOne(
-    { _id: 'default' },
+    { _id: id },
     { projection: { updatedAt: 1 } }
   );
   return doc?.updatedAt ?? new Date().toISOString();
 }
 
-export async function touchBoardUpdatedAt(): Promise<string> {
+export async function touchBoardUpdatedAt(boardId?: string): Promise<string> {
   const { boardSettings } = await ensureReady();
+  const id = resolveBoardId(boardId);
   const now = new Date().toISOString();
   await boardSettings.updateOne(
-    { _id: 'default' },
+    { _id: id },
     { $set: { updatedAt: now } }
   );
   return now;
@@ -865,6 +1148,10 @@ export async function checkMongoHealth(): Promise<StorageHealth> {
 }
 
 export const mongoRepository: TimelineRepository = {
+  listBoards,
+  createBoard,
+  renameBoard,
+  deleteBoard,
   getBoardResponse,
   getBoardVersion,
   touchBoardUpdatedAt,

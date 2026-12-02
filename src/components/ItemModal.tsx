@@ -1,11 +1,20 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { CopyPlus, RotateCcw, Trash2, X } from 'lucide-react';
+import {
+  AlignCenter,
+  AlignLeft,
+  AlignRight,
+  CopyPlus,
+  RotateCcw,
+  Trash2,
+  X,
+} from 'lucide-react';
 import {
   ITEM_TYPE_STYLES,
   type ItemType,
   type ProjectWithItems,
+  type TextAlign,
   type TimelineItem,
 } from '@/types/timeline';
 import { getCardVisualStyle, isValidHexColor } from './ui-utils';
@@ -18,6 +27,7 @@ export interface ItemFormPayload {
   title: string;
   type: ItemType;
   customColor: string | null;
+  textAlign: TextAlign;
 }
 
 interface ItemModalProps {
@@ -55,6 +65,7 @@ export function ItemModal({
   const [dateLabel, setDateLabel] = useState('');
   const [title, setTitle] = useState('');
   const [type, setType] = useState<ItemType>('normal');
+  const [textAlign, setTextAlign] = useState<TextAlign>('left');
   const [useCustomColor, setUseCustomColor] = useState(false);
   const [customColor, setCustomColor] = useState('#E0F2FE');
   const [error, setError] = useState<string | null>(null);
@@ -68,6 +79,7 @@ export function ItemModal({
       setDateLabel(item.dateLabel);
       setTitle(item.title);
       setType(item.type);
+      setTextAlign(item.textAlign ?? 'left');
       if (item.customColor && isValidHexColor(item.customColor)) {
         setUseCustomColor(true);
         setCustomColor(item.customColor);
@@ -83,6 +95,7 @@ export function ItemModal({
       setDateLabel('');
       setTitle('');
       setType('normal');
+      setTextAlign('left');
       setUseCustomColor(false);
       setCustomColor('#E0F2FE');
     }
@@ -132,6 +145,12 @@ export function ItemModal({
       ? '#9A3412'
       : '#1E293B'
     : previewStyle.border;
+  const previewAlignClass =
+    textAlign === 'center'
+      ? 'text-center'
+      : textAlign === 'right'
+        ? 'text-right'
+        : 'text-left';
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -160,6 +179,7 @@ export function ItemModal({
       title: title.trim(),
       type,
       customColor: useCustomColor ? customColor.trim().toUpperCase() : null,
+      textAlign,
     });
   };
 
@@ -195,9 +215,35 @@ export function ItemModal({
         <form onSubmit={handleSubmit} className="p-5 space-y-4 overflow-y-auto">
           {/* Card Preview */}
           <div className="rounded-lg bg-slate-100 p-3 border border-slate-200">
-            <div className="text-[11px] text-slate-500 mb-1.5">ตัวอย่างการ์ดกิจกรรม</div>
+            <div className="flex items-center justify-between mb-1.5">
+              <span className="text-[11px] text-slate-500">ตัวอย่างการ์ดกิจกรรม</span>
+              <div className="inline-flex rounded-md bg-white p-0.5 border border-slate-200">
+                {(
+                  [
+                    { value: 'left', label: 'ชิดซ้าย', Icon: AlignLeft },
+                    { value: 'center', label: 'กึ่งกลาง', Icon: AlignCenter },
+                    { value: 'right', label: 'ชิดขวา', Icon: AlignRight },
+                  ] as const
+                ).map(({ value, label, Icon }) => (
+                  <button
+                    key={value}
+                    type="button"
+                    onClick={() => setTextAlign(value)}
+                    title={`จัดข้อความ${label}`}
+                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold transition-colors ${
+                      textAlign === value
+                        ? 'bg-sky-600 text-white'
+                        : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+                    }`}
+                  >
+                    <Icon className="w-3 h-3" />
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
             <div
-              className={`rounded px-2.5 py-1.5 text-xs leading-snug ${
+              className={`rounded px-2.5 py-1.5 text-xs leading-snug ${previewAlignClass} ${
                 isMultiMonth ? 'shadow-md' : 'shadow-xs'
               }`}
               style={{

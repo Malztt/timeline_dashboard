@@ -1,15 +1,16 @@
 import { NextResponse } from 'next/server';
 import { getBoardResponse, updateBoardSettings } from '@/lib/db';
 import { errorResponse, handleRouteError, parseJsonBody } from '@/lib/http';
-import { notifyBoardUpdated } from '@/lib/realtime-server';
+import { notifyBoardUpdated, readBoardIdFromRequest } from '@/lib/realtime-server';
 import { validateUpdateBoard } from '@/lib/validation';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-export async function GET(): Promise<NextResponse> {
+export async function GET(request: Request): Promise<NextResponse> {
   try {
-    const data = await getBoardResponse();
+    const boardId = readBoardIdFromRequest(request);
+    const data = await getBoardResponse(boardId);
     return NextResponse.json(data, { status: 200 });
   } catch (err) {
     return handleRouteError(err);
@@ -26,8 +27,9 @@ export async function PATCH(request: Request): Promise<NextResponse> {
   }
 
   try {
-    const board = await updateBoardSettings(validation.data);
-    await notifyBoardUpdated(request, 'board:update', board.updatedAt);
+    const boardId = readBoardIdFromRequest(request);
+    const board = await updateBoardSettings(validation.data, boardId);
+    await notifyBoardUpdated(request, 'board:update', board.updatedAt, board.id);
     return NextResponse.json({ board }, { status: 200 });
   } catch (err) {
     return handleRouteError(err);

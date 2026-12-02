@@ -1,14 +1,18 @@
 import { NextResponse } from 'next/server';
 import { getBoardVersion } from '@/lib/db';
 import { handleRouteError } from '@/lib/http';
-import { isPusherServerConfigured } from '@/lib/realtime-server';
+import {
+  isPusherServerConfigured,
+  readBoardIdFromRequest,
+} from '@/lib/realtime-server';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-export async function GET(): Promise<NextResponse> {
+export async function GET(request: Request): Promise<NextResponse> {
   try {
-    const updatedAt = await getBoardVersion();
+    const boardId = readBoardIdFromRequest(request);
+    const updatedAt = await getBoardVersion(boardId);
     return NextResponse.json(
       {
         updatedAt,

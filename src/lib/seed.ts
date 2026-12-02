@@ -69,7 +69,34 @@ export function getInitialSeedData(): ReplaceBoardInput {
         title: item.title ?? '',
         type: normalizeItemType(item.type),
         customColor: item.customColor ?? null,
+        textAlign: 'left',
       })),
     })),
+  };
+}
+
+export function getBlankBoardData(name?: string): ReplaceBoardInput {
+  const seed = rawSeed as unknown as RawSeed;
+  const title = name?.trim() || 'Timeline ใหม่';
+  return {
+    board: {
+      title,
+      leftHeader: seed.board.leftHeader || 'โครงการ / แผนงาน',
+      rightHeader: seed.board.rightHeader || '',
+      months: [...seed.board.months],
+      notes: [],
+      titleBox: { ...DEFAULT_TITLE_BOX },
+      pageBreaks: [],
+    },
+    projects: [
+      {
+        sortOrder: 0,
+        title: 'โครงการที่ 1',
+        color: '#329EC6',
+        asOfDate: '',
+        verticalAlign: 'middle',
+        items: [],
+      },
+    ],
   };
 }

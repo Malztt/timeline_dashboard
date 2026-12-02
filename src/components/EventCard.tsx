@@ -5,6 +5,9 @@ import { useDraggable } from '@dnd-kit/core';
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import {
+  AlignCenter,
+  AlignLeft,
+  AlignRight,
   ChevronLeft,
   ChevronRight,
   Copy,
@@ -13,7 +16,7 @@ import {
   Pencil,
   Trash2,
 } from 'lucide-react';
-import type { TimelineItem } from '@/types/timeline';
+import type { TextAlign, TimelineItem } from '@/types/timeline';
 import { getCardVisualStyle } from './ui-utils';
 
 interface EventCardContentProps {
@@ -26,6 +29,7 @@ interface EventCardContentProps {
   dragHandleProps?: React.HTMLAttributes<HTMLSpanElement>;
   onClick?: () => void;
   onResizeSpan?: (item: TimelineItem, nextEndMonth: number) => void;
+  onUpdateAlign?: (item: TimelineItem, textAlign: TextAlign) => void;
   onDuplicate?: (item: TimelineItem) => void;
   onCopy?: (item: TimelineItem) => void;
   onDelete?: (item: TimelineItem) => void;
@@ -41,6 +45,7 @@ export function EventCardContent({
   dragHandleProps,
   onClick,
   onResizeSpan,
+  onUpdateAlign,
   onDuplicate,
   onCopy,
   onDelete,
@@ -49,6 +54,13 @@ export function EventCardContent({
   const isMultiMonth = item.endMonth > item.startMonth;
   const canShrink = isMultiMonth;
   const canExpand = item.endMonth < 12;
+  const textAlign: TextAlign = item.textAlign ?? 'left';
+  const alignClass =
+    textAlign === 'center'
+      ? 'text-center'
+      : textAlign === 'right'
+        ? 'text-right'
+        : 'text-left';
   const borderColor = isMultiMonth
     ? item.type === 'meeting'
       ? '#9A3412'
@@ -92,6 +104,58 @@ export function EventCardContent({
           >
             <GripVertical className="w-2.5 h-2.5" />
           </span>
+          {onUpdateAlign && (
+            <span className="inline-flex items-center border-x border-slate-700 px-0.5 gap-0.5">
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onUpdateAlign(item, 'left');
+                }}
+                title="จัดข้อความชิดซ้าย"
+                aria-label="จัดข้อความชิดซ้าย"
+                className={`p-0.5 rounded-xs ${
+                  textAlign === 'left'
+                    ? 'bg-sky-500 text-white'
+                    : 'hover:text-sky-300'
+                }`}
+              >
+                <AlignLeft className="w-2.5 h-2.5" />
+              </button>
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onUpdateAlign(item, 'center');
+                }}
+                title="จัดข้อความกึ่งกลาง"
+                aria-label="จัดข้อความกึ่งกลาง"
+                className={`p-0.5 rounded-xs ${
+                  textAlign === 'center'
+                    ? 'bg-sky-500 text-white'
+                    : 'hover:text-sky-300'
+                }`}
+              >
+                <AlignCenter className="w-2.5 h-2.5" />
+              </button>
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onUpdateAlign(item, 'right');
+                }}
+                title="จัดข้อความชิดขวา"
+                aria-label="จัดข้อความชิดขวา"
+                className={`p-0.5 rounded-xs ${
+                  textAlign === 'right'
+                    ? 'bg-sky-500 text-white'
+                    : 'hover:text-sky-300'
+                }`}
+              >
+                <AlignRight className="w-2.5 h-2.5" />
+              </button>
+            </span>
+          )}
           {onResizeSpan && (
             <>
               <button
@@ -176,7 +240,7 @@ export function EventCardContent({
       )}
 
       {/* Card Body */}
-      <div className={compact ? 'text-[9px]' : 'text-[10.5px]'}>
+      <div className={`${compact ? 'text-[9px]' : 'text-[10.5px]'} ${alignClass}`}>
         {item.dateLabel && (
           <div className="font-bold break-words">{item.dateLabel}</div>
         )}
@@ -197,6 +261,7 @@ interface EventCardProps {
   spanning?: boolean;
   onEdit: (item: TimelineItem) => void;
   onResizeSpan: (item: TimelineItem, nextEndMonth: number) => void;
+  onUpdateAlign?: (item: TimelineItem, textAlign: TextAlign) => void;
   onDuplicate?: (item: TimelineItem) => void;
   onCopy?: (item: TimelineItem) => void;
   onDelete: (item: TimelineItem) => void;
@@ -208,6 +273,7 @@ export function SortableEventCard({
   readOnly,
   onEdit,
   onResizeSpan,
+  onUpdateAlign,
   onDuplicate,
   onCopy,
   onDelete,
@@ -247,6 +313,7 @@ export function SortableEventCard({
         isDragging={isDragging}
         onClick={() => onEdit(item)}
         onResizeSpan={onResizeSpan}
+        onUpdateAlign={onUpdateAlign}
         onDuplicate={onDuplicate}
         onCopy={onCopy}
         onDelete={onDelete}
@@ -261,6 +328,7 @@ export function SpanningEventCard({
   readOnly,
   onEdit,
   onResizeSpan,
+  onUpdateAlign,
   onDuplicate,
   onCopy,
   onDelete,
@@ -294,6 +362,7 @@ export function SpanningEventCard({
         isDragging={isDragging}
         onClick={() => onEdit(item)}
         onResizeSpan={onResizeSpan}
+        onUpdateAlign={onUpdateAlign}
         onDuplicate={onDuplicate}
         onCopy={onCopy}
         onDelete={onDelete}

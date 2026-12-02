@@ -617,7 +617,7 @@ export async function buildTimelineExcel(
         fgColor: { argb: hexToArgb(bgHex) },
       };
       cell.alignment = {
-        horizontal: endCol > startCol ? 'center' : 'left',
+        horizontal: item.textAlign ?? (endCol > startCol ? 'center' : 'left'),
         vertical: 'middle',
         wrapText: true,
       };

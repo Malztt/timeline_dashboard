@@ -56,6 +56,20 @@ export function getPusherServer(): Pusher | null {
   return instance;
 }
 
+export function readBoardIdFromRequest(request: Request | null): string | undefined {
+  if (!request) return undefined;
+  const headerVal = request.headers.get('x-board-id')?.trim();
+  if (headerVal) return headerVal;
+  try {
+    const url = new URL(request.url);
+    const param = url.searchParams.get('boardId')?.trim();
+    if (param) return param;
+  } catch {
+    // ignore URL parse error
+  }
+  return undefined;
+}
+
 /**
  * Broadcasts a board-updated signal to all connected clients via Pusher.
  * Awaited with a short timeout so Vercel Serverless functions finish sending
@@ -64,14 +78,17 @@ export function getPusherServer(): Pusher | null {
 export async function notifyBoardUpdated(
   request: Request | null,
   reason: string,
-  updatedAt?: string
+  updatedAt?: string,
+  boardId?: string
 ): Promise<void> {
   const pusher = getPusherServer();
   if (!pusher) return;
 
   const clientId = request?.headers.get('x-client-id')?.trim() || null;
+  const resolvedBoardId = boardId ?? readBoardIdFromRequest(request) ?? 'default';
   const payload: BoardUpdatedEvent = {
     clientId,
+    boardId: resolvedBoardId,
     reason,
     updatedAt: updatedAt ?? new Date().toISOString(),
   };

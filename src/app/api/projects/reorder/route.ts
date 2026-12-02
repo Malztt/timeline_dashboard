@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { reorderProjects } from '@/lib/db';
 import { errorResponse, handleRouteError, parseJsonBody } from '@/lib/http';
-import { notifyBoardUpdated } from '@/lib/realtime-server';
+import { notifyBoardUpdated, readBoardIdFromRequest } from '@/lib/realtime-server';
 import { validateReorderProjects } from '@/lib/validation';
 
 export const runtime = 'nodejs';
@@ -17,8 +17,9 @@ export async function PATCH(request: Request): Promise<NextResponse> {
   }
 
   try {
-    const orderedIds = await reorderProjects(validation.data.orderedIds);
-    await notifyBoardUpdated(request, 'project:reorder');
+    const boardId = readBoardIdFromRequest(request);
+    const orderedIds = await reorderProjects(validation.data.orderedIds, boardId);
+    await notifyBoardUpdated(request, 'project:reorder', undefined, boardId);
     return NextResponse.json({ orderedIds }, { status: 200 });
   } catch (err) {
     return handleRouteError(err);

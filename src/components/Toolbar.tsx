@@ -17,22 +17,21 @@ import {
   X,
 } from 'lucide-react';
 import type {
-  ItemType,
   ProjectWithItems,
   TimelineItem,
 } from '@/types/timeline';
 import type { PresenceUser, SyncConnectionMode } from '@/types/realtime';
-import {
-  ITEM_TYPE_FILTER_OPTIONS,
-  type ColumnWidthMode,
-  type PaperSize,
-  type PrintLayoutMode,
+import type {
+  ColumnWidthMode,
+  PaperSize,
+  PrintLayoutMode,
 } from './ui-utils';
 
 export type ViewMode = 'edit' | 'preview';
 export type DensityMode = 'autofit' | 'normal';
 
 interface ToolbarProps {
+  activeBoardId: string;
   viewMode: ViewMode;
   densityMode: DensityMode;
   columnWidthMode: ColumnWidthMode;
@@ -42,7 +41,6 @@ interface ToolbarProps {
   pageCount: number;
   hasManualPageBreaks: boolean;
   searchQuery: string;
-  typeFilter: ItemType | 'all';
   projectFilter: string;
   projects: ProjectWithItems[];
   totalItems: number;
@@ -63,7 +61,6 @@ interface ToolbarProps {
   onPrint: () => void;
   onAddProject: () => void;
   onSearchChange: (q: string) => void;
-  onTypeFilterChange: (t: ItemType | 'all') => void;
   onProjectFilterChange: (projectId: string) => void;
   onClearFilters: () => void;
   onImportExcel: (file: File) => void;
@@ -71,6 +68,7 @@ interface ToolbarProps {
 }
 
 export function Toolbar({
+  activeBoardId,
   viewMode,
   columnWidthMode,
   paperSize,
@@ -79,7 +77,6 @@ export function Toolbar({
   pageCount,
   hasManualPageBreaks,
   searchQuery,
-  typeFilter,
   projectFilter,
   projects,
   totalItems,
@@ -99,7 +96,6 @@ export function Toolbar({
   onPrint,
   onAddProject,
   onSearchChange,
-  onTypeFilterChange,
   onProjectFilterChange,
   onClearFilters,
   onImportExcel,
@@ -109,9 +105,7 @@ export function Toolbar({
   const scalePercent = Math.round(fitScale * 100);
   const paperLabel = paperSize.toUpperCase();
   const hasActiveFilter =
-    searchQuery.trim().length > 0 ||
-    typeFilter !== 'all' ||
-    projectFilter !== 'all';
+    searchQuery.trim().length > 0 || projectFilter !== 'all';
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -348,7 +342,7 @@ export function Toolbar({
           </button>
 
           <a
-            href={`/api/export-excel?paper=${paperSize}`}
+            href={`/api/export-excel?paper=${paperSize}&boardId=${encodeURIComponent(activeBoardId)}`}
             download={`Timeline-Dashboard-${paperLabel}.xlsx`}
             className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 px-2.5 py-1.5 text-xs font-semibold text-emerald-800 transition-colors"
             title={`ดาวน์โหลดไฟล์ Excel ตั้งค่าหน้ากระดาษ ${paperLabel} แนวนอน`}
@@ -423,27 +417,6 @@ export function Toolbar({
                   <X className="w-3.5 h-3.5" />
                 </button>
               )}
-            </div>
-
-            {/* Type Filter Chips */}
-            <div className="flex flex-wrap items-center gap-1">
-              {ITEM_TYPE_FILTER_OPTIONS.map((opt) => {
-                const active = typeFilter === opt.value;
-                return (
-                  <button
-                    key={opt.value}
-                    type="button"
-                    onClick={() => onTypeFilterChange(opt.value)}
-                    className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-colors ${
-                      active
-                        ? 'bg-sky-600 text-white border-sky-600 shadow-2xs'
-                        : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300 hover:text-slate-900'
-                    }`}
-                  >
-                    {opt.label}
-                  </button>
-                );
-              })}
             </div>
 
             {/* Project Filter */}

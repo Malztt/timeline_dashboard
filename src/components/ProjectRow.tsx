@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import type {
   ProjectWithItems,
+  TextAlign,
   TimelineItem,
   VerticalAlign,
 } from '@/types/timeline';
@@ -39,6 +40,7 @@ interface MonthCellProps {
   onPasteItem?: (projectId: string, month: number) => void;
   onEditItem: (item: TimelineItem) => void;
   onResizeSpan: (item: TimelineItem, nextEndMonth: number) => void;
+  onUpdateItemAlign?: (item: TimelineItem, textAlign: TextAlign) => void;
   onDuplicateItem?: (item: TimelineItem) => void;
   onCopyItem?: (item: TimelineItem) => void;
   onDeleteItem: (item: TimelineItem) => void;
@@ -56,6 +58,7 @@ function MonthCell({
   onPasteItem,
   onEditItem,
   onResizeSpan,
+  onUpdateItemAlign,
   onDuplicateItem,
   onCopyItem,
   onDeleteItem,
@@ -98,6 +101,7 @@ function MonthCell({
             readOnly={readOnly}
             onEdit={onEditItem}
             onResizeSpan={onResizeSpan}
+            onUpdateAlign={onUpdateItemAlign}
             onDuplicate={onDuplicateItem}
             onCopy={onCopyItem}
             onDelete={onDeleteItem}
@@ -190,6 +194,7 @@ interface ProjectRowProps {
   onPasteItem?: (projectId: string, month: number) => void;
   onEditItem: (item: TimelineItem) => void;
   onResizeSpan: (item: TimelineItem, nextEndMonth: number) => void;
+  onUpdateItemAlign?: (item: TimelineItem, textAlign: TextAlign) => void;
   onDuplicateItem?: (item: TimelineItem) => void;
   onCopyItem?: (item: TimelineItem) => void;
   onDeleteItem: (item: TimelineItem) => void;
@@ -216,6 +221,7 @@ export function ProjectRow({
   onPasteItem,
   onEditItem,
   onResizeSpan,
+  onUpdateItemAlign,
   onDuplicateItem,
   onCopyItem,
   onDeleteItem,
@@ -478,6 +484,7 @@ export function ProjectRow({
               onPasteItem={onPasteItem}
               onEditItem={onEditItem}
               onResizeSpan={onResizeSpan}
+              onUpdateItemAlign={onUpdateItemAlign}
               onDuplicateItem={onDuplicateItem}
               onCopyItem={onCopyItem}
               onDeleteItem={onDeleteItem}
@@ -518,6 +525,7 @@ export function ProjectRow({
                       spanning
                       onEdit={onEditItem}
                       onResizeSpan={onResizeSpan}
+                      onUpdateAlign={onUpdateItemAlign}
                       onDuplicate={onDuplicateItem}
                       onCopy={onCopyItem}
                       onDelete={onDeleteItem}

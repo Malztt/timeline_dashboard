@@ -2,6 +2,10 @@ export type ItemType = 'normal' | 'range' | 'meeting';
 
 export type VerticalAlign = 'top' | 'middle' | 'bottom';
 
+export type TextAlign = 'left' | 'center' | 'right';
+
+export const DEFAULT_BOARD_ID = 'default';
+
 export interface TitleBoxConfig {
   /** Horizontal center or left anchor in % of board width (0..100). Treated as center X% (transform: translateX(-50%)) or clamped left% — spec: left% of board width (0..95) */
   x: number;
@@ -13,7 +17,7 @@ export interface TitleBoxConfig {
   fontSize: number;
   bgColor: string;
   textColor: string;
-  align: 'left' | 'center' | 'right';
+  align: TextAlign;
 }
 
 export const DEFAULT_TITLE_BOX: TitleBoxConfig = {
@@ -26,7 +30,17 @@ export const DEFAULT_TITLE_BOX: TitleBoxConfig = {
   align: 'center',
 };
 
+export interface BoardSummary {
+  id: string;
+  tabName: string;
+  title: string;
+  sortOrder: number;
+  updatedAt: string;
+}
+
 export interface BoardSettings {
+  id: string;
+  tabName: string;
   title: string;
   leftHeader: string;
   rightHeader: string; // Kept for backward compatibility; hidden from 13-col UI & Excel export
@@ -47,6 +61,7 @@ export interface TimelineItem {
   title: string;
   type: ItemType;
   customColor: string | null;
+  textAlign?: TextAlign;
 }
 
 export interface ProjectWithItems {

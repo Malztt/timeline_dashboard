@@ -1,6 +1,7 @@
 import type {
   BoardResponse,
   BoardSettings,
+  BoardSummary,
   ProjectWithItems,
   TimelineItem,
   VerticalAlign,
@@ -14,6 +15,7 @@ import type {
   UpdateProjectInput,
 } from '@/lib/validation';
 import type {
+  CreateBoardInput,
   ReplaceBoardInput,
   StorageHealth,
   StorageKind,
@@ -22,6 +24,7 @@ import type {
 
 export { ApiError } from '@/lib/errors';
 export type {
+  CreateBoardInput,
   ProjectWithoutItems,
   ReplaceBoardInput,
   SeedItemInput,
@@ -43,104 +46,138 @@ async function getRepository(): Promise<TimelineRepository> {
   return mod.sqliteRepository;
 }
 
-export async function getBoardResponse(): Promise<BoardResponse> {
-  return (await getRepository()).getBoardResponse();
+export async function listBoards(): Promise<BoardSummary[]> {
+  return (await getRepository()).listBoards();
 }
 
-export async function getBoardVersion(): Promise<string> {
-  return (await getRepository()).getBoardVersion();
+export async function createBoard(input: CreateBoardInput): Promise<BoardSummary> {
+  return (await getRepository()).createBoard(input);
+}
+
+export async function renameBoard(
+  boardId: string,
+  tabName: string
+): Promise<BoardSummary> {
+  return (await getRepository()).renameBoard(boardId, tabName);
+}
+
+export async function deleteBoard(boardId: string): Promise<string> {
+  return (await getRepository()).deleteBoard(boardId);
+}
+
+export async function getBoardResponse(boardId?: string): Promise<BoardResponse> {
+  return (await getRepository()).getBoardResponse(boardId);
+}
+
+export async function getBoardVersion(boardId?: string): Promise<string> {
+  return (await getRepository()).getBoardVersion(boardId);
 }
 
 export async function updateBoardSettings(
-  patch: UpdateBoardInput
+  patch: UpdateBoardInput,
+  boardId?: string
 ): Promise<BoardSettings> {
-  return (await getRepository()).updateBoardSettings(patch);
+  return (await getRepository()).updateBoardSettings(patch, boardId);
 }
 
 export async function createProject(
-  input: CreateProjectInput
+  input: CreateProjectInput,
+  boardId?: string
 ): Promise<ProjectWithItems> {
   const repo = await getRepository();
-  const result = await repo.createProject(input);
-  await repo.touchBoardUpdatedAt();
+  const result = await repo.createProject(input, boardId);
+  await repo.touchBoardUpdatedAt(boardId);
   return result;
 }
 
 export async function updateProject(
   id: string,
-  patch: UpdateProjectInput
+  patch: UpdateProjectInput,
+  boardId?: string
 ): Promise<Omit<ProjectWithItems, 'items'>> {
   const repo = await getRepository();
   const result = await repo.updateProject(id, patch);
-  await repo.touchBoardUpdatedAt();
+  await repo.touchBoardUpdatedAt(boardId);
   return result;
 }
 
 export async function updateAllProjectsVerticalAlign(
-  verticalAlign: VerticalAlign
+  verticalAlign: VerticalAlign,
+  boardId?: string
 ): Promise<VerticalAlign> {
   const repo = await getRepository();
-  const result = await repo.updateAllProjectsVerticalAlign(verticalAlign);
-  await repo.touchBoardUpdatedAt();
+  const result = await repo.updateAllProjectsVerticalAlign(verticalAlign, boardId);
+  await repo.touchBoardUpdatedAt(boardId);
   return result;
 }
 
-export async function deleteProject(id: string): Promise<string> {
+export async function deleteProject(id: string, boardId?: string): Promise<string> {
   const repo = await getRepository();
   const result = await repo.deleteProject(id);
-  await repo.touchBoardUpdatedAt();
+  await repo.touchBoardUpdatedAt(boardId);
   return result;
 }
 
-export async function reorderProjects(orderedIds: string[]): Promise<string[]> {
+export async function reorderProjects(
+  orderedIds: string[],
+  boardId?: string
+): Promise<string[]> {
   const repo = await getRepository();
-  const result = await repo.reorderProjects(orderedIds);
-  await repo.touchBoardUpdatedAt();
+  const result = await repo.reorderProjects(orderedIds, boardId);
+  await repo.touchBoardUpdatedAt(boardId);
   return result;
 }
 
-export async function createItem(input: CreateItemInput): Promise<TimelineItem> {
+export async function createItem(
+  input: CreateItemInput,
+  boardId?: string
+): Promise<TimelineItem> {
   const repo = await getRepository();
   const result = await repo.createItem(input);
-  await repo.touchBoardUpdatedAt();
+  await repo.touchBoardUpdatedAt(boardId);
   return result;
 }
 
 export async function updateItem(
   id: string,
-  patch: UpdateItemInput
+  patch: UpdateItemInput,
+  boardId?: string
 ): Promise<TimelineItem> {
   const repo = await getRepository();
   const result = await repo.updateItem(id, patch);
-  await repo.touchBoardUpdatedAt();
+  await repo.touchBoardUpdatedAt(boardId);
   return result;
 }
 
-export async function deleteItem(id: string): Promise<string> {
+export async function deleteItem(id: string, boardId?: string): Promise<string> {
   const repo = await getRepository();
   const result = await repo.deleteItem(id);
-  await repo.touchBoardUpdatedAt();
+  await repo.touchBoardUpdatedAt(boardId);
   return result;
 }
 
-export async function moveItem(input: MoveItemInput): Promise<{
+export async function moveItem(
+  input: MoveItemInput,
+  boardId?: string
+): Promise<{
   item: TimelineItem;
   affectedProjectIds: string[];
 }> {
   const repo = await getRepository();
   const result = await repo.moveItem(input);
-  await repo.touchBoardUpdatedAt();
+  await repo.touchBoardUpdatedAt(boardId);
   return result;
 }
 
 export async function replaceAllBoardData(
-  data: ReplaceBoardInput
+  data: ReplaceBoardInput,
+  boardId?: string
 ): Promise<BoardResponse> {
-  return (await getRepository()).replaceAllBoardData(data);
+  return (await getRepository()).replaceAllBoardData(data, boardId);
 }
 
-export async function resetBoardToSeed(): Promise<BoardResponse> {
-  return (await getRepository()).resetBoardToSeed();
+export async function resetBoardToSeed(boardId?: string): Promise<BoardResponse> {
+  return (await getRepository()).resetBoardToSeed(boardId);
 }
 
 export async function getStorageHealth(): Promise<StorageHealth> {

@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { replaceAllBoardData } from '@/lib/db';
 import { parseTimelineExcel } from '@/lib/excel';
 import { errorResponse } from '@/lib/http';
-import { notifyBoardUpdated } from '@/lib/realtime-server';
+import { notifyBoardUpdated, readBoardIdFromRequest } from '@/lib/realtime-server';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -52,6 +52,7 @@ export async function POST(request: Request): Promise<NextResponse> {
   }
 
   try {
+    const boardId = readBoardIdFromRequest(request);
     const buffer = Buffer.from(await file.arrayBuffer());
     const parsed = await parseTimelineExcel(buffer);
     if (parsed.projects.length === 0) {
@@ -62,8 +63,13 @@ export async function POST(request: Request): Promise<NextResponse> {
       );
     }
 
-    const boardData = await replaceAllBoardData(parsed);
-    await notifyBoardUpdated(request, 'board:import', boardData.board.updatedAt);
+    const boardData = await replaceAllBoardData(parsed, boardId);
+    await notifyBoardUpdated(
+      request,
+      'board:import',
+      boardData.board.updatedAt,
+      boardData.board.id
+    );
     return NextResponse.json(boardData, { status: 200 });
   } catch (err) {
     const details = err instanceof Error ? err.message : 'Failed to parse .xlsx file.';

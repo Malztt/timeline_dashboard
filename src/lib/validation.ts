@@ -1,4 +1,4 @@
-import type { ItemType, TitleBoxConfig, VerticalAlign } from '@/types/timeline';
+import type { ItemType, TextAlign, TitleBoxConfig, VerticalAlign } from '@/types/timeline';
 
 export type ValidationResult<T> =
   | { ok: true; data: T }
@@ -162,6 +162,7 @@ export function validateTitleBoxPatch(
 }
 
 export interface UpdateBoardInput {
+  tabName?: string;
   title?: string;
   leftHeader?: string;
   rightHeader?: string;
@@ -177,6 +178,13 @@ export function validateUpdateBoard(body: unknown): ValidationResult<UpdateBoard
   }
 
   const out: UpdateBoardInput = {};
+
+  if (body.tabName !== undefined) {
+    if (typeof body.tabName !== 'string' || body.tabName.trim().length === 0) {
+      return { ok: false, error: 'Invalid tabName', details: 'tabName must be a non-empty string.' };
+    }
+    out.tabName = body.tabName.trim().slice(0, 80);
+  }
 
   if (body.title !== undefined) {
     if (typeof body.title !== 'string') {
@@ -452,6 +460,7 @@ export interface CreateItemInput {
   title: string;
   type: ItemType;
   customColor: string | null;
+  textAlign?: TextAlign;
 }
 
 export function validateCreateItem(body: unknown): ValidationResult<CreateItemInput> {
@@ -545,6 +554,21 @@ export function validateCreateItem(body: unknown): ValidationResult<CreateItemIn
     sortOrder = body.sortOrder;
   }
 
+  let textAlign: TextAlign = 'left';
+  if (body.textAlign !== undefined) {
+    if (
+      typeof body.textAlign !== 'string' ||
+      !(VALID_ALIGNS as readonly string[]).includes(body.textAlign)
+    ) {
+      return {
+        ok: false,
+        error: 'Invalid textAlign',
+        details: `textAlign must be one of: ${VALID_ALIGNS.join(', ')}.`,
+      };
+    }
+    textAlign = body.textAlign as TextAlign;
+  }
+
   return {
     ok: true,
     data: {
@@ -556,6 +580,7 @@ export function validateCreateItem(body: unknown): ValidationResult<CreateItemIn
       title,
       type,
       customColor,
+      textAlign,
     },
   };
 }
@@ -569,6 +594,7 @@ export interface UpdateItemInput {
   title?: string;
   type?: ItemType;
   customColor?: string | null;
+  textAlign?: TextAlign;
 }
 
 export function validateUpdateItem(body: unknown): ValidationResult<UpdateItemInput> {
@@ -669,6 +695,20 @@ export function validateUpdateItem(body: unknown): ValidationResult<UpdateItemIn
     }
   }
 
+  if (body.textAlign !== undefined) {
+    if (
+      typeof body.textAlign !== 'string' ||
+      !(VALID_ALIGNS as readonly string[]).includes(body.textAlign)
+    ) {
+      return {
+        ok: false,
+        error: 'Invalid textAlign',
+        details: `textAlign must be one of: ${VALID_ALIGNS.join(', ')}.`,
+      };
+    }
+    out.textAlign = body.textAlign as TextAlign;
+  }
+
   return { ok: true, data: out };
 }
 
@@ -746,4 +786,79 @@ export function validateMoveItem(body: unknown): ValidationResult<MoveItemInput>
       targetIndex,
     },
   };
+}
+
+export interface ValidatedCreateBoardInput {
+  mode: 'blank' | 'copy' | 'seed';
+  name?: string;
+  sourceBoardId?: string;
+}
+
+export function validateCreateBoard(
+  body: unknown
+): ValidationResult<ValidatedCreateBoardInput> {
+  if (!isPlainObject(body)) {
+    return { ok: false, error: 'Invalid request body', details: 'Expected a JSON object.' };
+  }
+
+  const rawMode = body.mode === undefined ? 'blank' : body.mode;
+  if (rawMode !== 'blank' && rawMode !== 'copy' && rawMode !== 'seed') {
+    return {
+      ok: false,
+      error: 'Invalid mode',
+      details: 'mode must be one of: blank, copy, seed.',
+    };
+  }
+
+  let name: string | undefined;
+  if (body.name !== undefined) {
+    if (typeof body.name !== 'string') {
+      return { ok: false, error: 'Invalid name', details: 'name must be a string.' };
+    }
+    const trimmed = body.name.trim();
+    if (trimmed.length > 0) {
+      name = trimmed.slice(0, 80);
+    }
+  }
+
+  let sourceBoardId: string | undefined;
+  if (body.sourceBoardId !== undefined) {
+    if (typeof body.sourceBoardId !== 'string' || body.sourceBoardId.trim().length === 0) {
+      return {
+        ok: false,
+        error: 'Invalid sourceBoardId',
+        details: 'sourceBoardId must be a non-empty string.',
+      };
+    }
+    sourceBoardId = body.sourceBoardId.trim();
+  }
+
+  if (rawMode === 'copy' && !sourceBoardId) {
+    return {
+      ok: false,
+      error: 'Missing sourceBoardId',
+      details: 'sourceBoardId is required when mode is "copy".',
+    };
+  }
+
+  return {
+    ok: true,
+    data: { mode: rawMode, name, sourceBoardId },
+  };
+}
+
+export function validateRenameBoard(
+  body: unknown
+): ValidationResult<{ tabName: string }> {
+  if (!isPlainObject(body)) {
+    return { ok: false, error: 'Invalid request body', details: 'Expected a JSON object.' };
+  }
+  if (typeof body.tabName !== 'string' || body.tabName.trim().length === 0) {
+    return {
+      ok: false,
+      error: 'Invalid tabName',
+      details: 'tabName must be a non-empty string.',
+    };
+  }
+  return { ok: true, data: { tabName: body.tabName.trim().slice(0, 80) } };
 }

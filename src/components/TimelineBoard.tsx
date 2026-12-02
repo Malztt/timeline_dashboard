@@ -28,6 +28,7 @@ import {
   type BoardSettings,
   type ItemType,
   type ProjectWithItems,
+  type TextAlign,
   type TimelineItem,
   type VerticalAlign,
 } from '@/types/timeline';
@@ -87,6 +88,7 @@ interface TimelineBoardProps {
   onDeleteItem: (item: TimelineItem) => void;
   onMoveItem: (req: MoveItemRequest) => Promise<void> | void;
   onResizeSpan: (item: TimelineItem, nextEndMonth: number) => void;
+  onUpdateItemAlign?: (item: TimelineItem, textAlign: TextAlign) => void;
   remoteDrags?: RemoteDragState[];
   onLocalDragStateChange?: (isDragging: boolean) => void;
   onLocalDragMove?: (payload: LocalDragBroadcastPayload) => void;
@@ -271,6 +273,7 @@ export function TimelineBoard({
   onDeleteItem,
   onMoveItem,
   onResizeSpan,
+  onUpdateItemAlign,
   remoteDrags = [],
   onLocalDragStateChange,
   onLocalDragMove,
@@ -768,11 +771,13 @@ export function TimelineBoard({
     }
 
     onLocalDragMove({
+      boardId: board.id,
       itemId: item.id,
       itemTitle: item.title,
       itemDateLabel: item.dateLabel,
       itemType: item.type,
       itemCustomColor: item.customColor,
+      itemTextAlign: item.textAlign,
       xPct: Math.round(xPct * 100) / 100,
       yPct: Math.round(yPct * 100) / 100,
       targetProjectId,
@@ -1457,6 +1462,7 @@ export function TimelineBoard({
                         onPasteItem={onPasteItem}
                         onEditItem={onEditItem}
                         onResizeSpan={onResizeSpan}
+                        onUpdateItemAlign={onUpdateItemAlign}
                         onDuplicateItem={onDuplicateItem}
                         onCopyItem={onCopyItem}
                         onDeleteItem={onDeleteItem}
@@ -1486,6 +1492,7 @@ export function TimelineBoard({
                   title: drag.itemTitle,
                   type: drag.itemType,
                   customColor: drag.itemCustomColor,
+                  textAlign: drag.itemTextAlign,
                 };
                 return (
                   <div
