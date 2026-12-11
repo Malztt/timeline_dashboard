@@ -32,6 +32,7 @@ import type {
 } from '@/types/timeline';
 import type { PresenceUser, SyncConnectionMode } from '@/types/realtime';
 import type {
+  BoardWidthMode,
   ColumnWidthMode,
   PaperSize,
   PrintLayoutMode,
@@ -50,6 +51,7 @@ const FONT_SCALE_OPTIONS = Array.from(
 interface ToolbarProps {
   activeBoardId: string;
   viewMode: ViewMode;
+  boardWidthMode: BoardWidthMode;
   columnWidthMode: ColumnWidthMode;
   paperSize: PaperSize;
   printLayoutMode: PrintLayoutMode;
@@ -70,6 +72,7 @@ interface ToolbarProps {
   syncMode?: SyncConnectionMode;
   onlineUsers?: PresenceUser[];
   onChangeViewMode: (mode: ViewMode) => void;
+  onChangeBoardWidthMode: (mode: BoardWidthMode) => void;
   onChangeColumnWidthMode: (mode: ColumnWidthMode) => void;
   onChangePaperSize: (paper: PaperSize) => void;
   onChangePrintLayoutMode: (mode: PrintLayoutMode) => void;
@@ -91,6 +94,7 @@ interface ToolbarProps {
 export function Toolbar({
   activeBoardId,
   viewMode,
+  boardWidthMode,
   columnWidthMode,
   paperSize,
   printLayoutMode,
@@ -111,6 +115,7 @@ export function Toolbar({
   syncMode = 'polling',
   onlineUsers = [],
   onChangeViewMode,
+  onChangeBoardWidthMode,
   onChangeColumnWidthMode,
   onChangePaperSize,
   onChangePrintLayoutMode,
@@ -155,7 +160,10 @@ export function Toolbar({
   };
 
   return (
-    <header className="no-print print:hidden sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200 shadow-xs">
+    <header
+      data-timeline-toolbar="true"
+      className="no-print print:hidden sticky left-0 z-30 max-w-[100vw] shrink-0 bg-white/95 backdrop-blur border-b border-slate-200 shadow-xs"
+    >
       {/* Row 1: Primary Actions */}
       <div className="max-w-[1920px] mx-auto px-3 sm:px-4 py-2 flex flex-wrap items-center justify-between gap-2">
         {/* Left: Mode Switch + A3 Scale Badge */}
@@ -242,6 +250,36 @@ export function Toolbar({
               แยกหน้า
             </button>
           </div>
+
+          {/* Board Width Mode Toggle (Edit Mode only): Wide Horizontal Scroll vs Fit Screen */}
+          {viewMode === 'edit' && (
+            <div className="inline-flex rounded-lg bg-slate-100 p-0.5 border border-slate-200">
+              <button
+                type="button"
+                onClick={() => onChangeBoardWidthMode('scroll')}
+                className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-all ${
+                  boardWidthMode === 'scroll'
+                    ? 'bg-white text-sky-800 shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+                title="ขยายตารางกว้างและตัวอักษรใหญ่ขึ้น เลื่อนซ้าย-ขวาดูแต่ละเดือนได้ (ตรึงชื่อโครงการและหัวเดือนไว้)"
+              >
+                ขยายกว้าง (เลื่อนซ้าย-ขวา)
+              </button>
+              <button
+                type="button"
+                onClick={() => onChangeBoardWidthMode('fit')}
+                className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-all ${
+                  boardWidthMode === 'fit'
+                    ? 'bg-white text-slate-900 shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+                title="ย่อให้เห็นครบทุกเดือนในหน้าจอเดียว"
+              >
+                พอดีจอ
+              </button>
+            </div>
+          )}
 
           {/* Column Width Mode Toggle: Auto-Fit by Content vs Equal */}
           <div className="inline-flex rounded-lg bg-slate-100 p-0.5 border border-slate-200">

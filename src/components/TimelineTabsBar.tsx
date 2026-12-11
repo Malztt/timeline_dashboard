@@ -76,7 +76,7 @@ export function TimelineTabsBar({
   };
 
   return (
-    <div className="no-print print:hidden relative z-40 bg-slate-100 border-b border-slate-200">
+    <div className="no-print print:hidden sticky left-0 z-40 max-w-[100vw] shrink-0 bg-slate-100 border-b border-slate-200">
       <div className="max-w-[1920px] mx-auto px-3 sm:px-4 pt-1.5 flex items-end gap-1">
         <div className="flex items-center gap-1.5 pb-1 pr-2 mr-1 border-r border-slate-300 shrink-0">
           <button

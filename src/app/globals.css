@@ -7,6 +7,39 @@
 :root {
   --a3-width-px: 1542px;
   --a3-height-px: 1077px;
+  --screen-edit-boost: 1.22;
+  --screen-fit-boost: 1;
+}
+
+/* Automatic responsive display scaling on Full HD (1920px+), 2K (2560px+), and 4K (3840px+) screens */
+@media screen and (min-width: 1800px) {
+  html {
+    font-size: 17.5px;
+  }
+  :root {
+    --screen-edit-boost: 1.35;
+    --screen-fit-boost: 1.12;
+  }
+}
+
+@media screen and (min-width: 2400px) {
+  html {
+    font-size: 20px;
+  }
+  :root {
+    --screen-edit-boost: 1.55;
+    --screen-fit-boost: 1.3;
+  }
+}
+
+@media screen and (min-width: 3400px) {
+  html {
+    font-size: 24px;
+  }
+  :root {
+    --screen-edit-boost: 1.85;
+    --screen-fit-boost: 1.55;
+  }
 }
 
 * {
@@ -50,6 +83,7 @@ body {
 
   html,
   body {
+    font-size: 16px !important;
     width: 100% !important;
     max-width: 100% !important;
     min-width: 0 !important;

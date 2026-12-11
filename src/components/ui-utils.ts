@@ -57,6 +57,7 @@ export const A3_SAFE_HEIGHT_PX = PAPER_METRICS.a3.safeHeightPx;
 export const MIN_A3_SCALE = 0.7;
 
 export type ColumnWidthMode = 'auto' | 'equal';
+export type BoardWidthMode = 'scroll' | 'fit';
 
 const THAI_COMBINING_MARKS_RE = /[\u0E31\u0E34-\u0E3A\u0E47-\u0E4E]/g;
 

@@ -189,6 +189,7 @@ interface ProjectRowProps {
   totalProjects: number;
   compact: boolean;
   readOnly: boolean;
+  freezeLeftCol?: boolean;
   hasPageBreakBefore?: boolean;
   hasCopiedItem?: boolean;
   onEditProject: (project: ProjectWithItems) => void;
@@ -217,6 +218,7 @@ export const ProjectRow = React.memo(function ProjectRow({
   totalProjects,
   compact,
   readOnly,
+  freezeLeftCol = false,
   hasPageBreakBefore = false,
   hasCopiedItem = false,
   onEditProject,
@@ -354,9 +356,11 @@ export const ProjectRow = React.memo(function ProjectRow({
       {/* Left Project Cell (dynamic leftColWidth%) */}
       <div
         data-vertical-align={verticalAlign}
-        className={`group/proj relative shrink-0 border-r border-slate-400 flex flex-col ${justifyClass} ${
-          compact ? 'px-1.5 py-0.5' : 'px-2.5 py-2'
-        }`}
+        className={`group/proj shrink-0 border-r border-slate-400 flex flex-col ${justifyClass} ${
+          freezeLeftCol
+            ? 'sticky left-0 z-[22] shadow-[2px_0_5px_-2px_rgba(15,23,42,0.18)] print:static print:shadow-none'
+            : 'relative'
+        } ${compact ? 'px-1.5 py-0.5' : 'px-2.5 py-2'}`}
         style={{
           width: `${leftColWidth}%`,
           backgroundColor: project.color,

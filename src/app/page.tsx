@@ -37,6 +37,7 @@ import { TimelineHub } from '@/components/TimelineHub';
 import { TimelineTabsBar } from '@/components/TimelineTabsBar';
 import { Toolbar, type ViewMode } from '@/components/Toolbar';
 import type {
+  BoardWidthMode,
   ColumnWidthMode,
   PaperSize,
   PrintLayoutMode,
@@ -205,6 +206,7 @@ export default function TimelineDashboardPage() {
 
   // View & Print state
   const [viewMode, setViewMode] = useState<ViewMode>('edit');
+  const [boardWidthMode, setBoardWidthMode] = useState<BoardWidthMode>('scroll');
   const [columnWidthMode, setColumnWidthMode] = useState<ColumnWidthMode>('auto');
   const [paperSize, setPaperSize] = useState<PaperSize>('a3');
   const [printLayoutMode, setPrintLayoutMode] = useState<PrintLayoutMode>('fit1');
@@ -1847,7 +1849,11 @@ export default function TimelineDashboardPage() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-100 print:bg-white">
+    <div
+      className={`min-h-screen bg-slate-100 print:bg-white ${
+        viewMode === 'edit' && !isPrinting ? 'min-w-fit' : ''
+      }`}
+    >
       {/* Dynamic @page size injection for A3 Landscape vs A4 Landscape */}
       <style id="dynamic-print-page-size">{`@page { size: ${
         paperSize === 'a4' ? '297mm 210mm' : '420mm 297mm'
@@ -1869,6 +1875,7 @@ export default function TimelineDashboardPage() {
       <Toolbar
         activeBoardId={activeBoardId}
         viewMode={viewMode}
+        boardWidthMode={boardWidthMode}
         columnWidthMode={columnWidthMode}
         paperSize={paperSize}
         printLayoutMode={printLayoutMode}
@@ -1889,6 +1896,7 @@ export default function TimelineDashboardPage() {
         syncMode={syncMode}
         onlineUsers={onlineUsers}
         onChangeViewMode={setViewMode}
+        onChangeBoardWidthMode={setBoardWidthMode}
         onChangeColumnWidthMode={setColumnWidthMode}
         onChangePaperSize={setPaperSize}
         onChangePrintLayoutMode={setPrintLayoutMode}
@@ -1959,6 +1967,7 @@ export default function TimelineDashboardPage() {
             board={board}
             projects={projects}
             viewMode={viewMode}
+            boardWidthMode={boardWidthMode}
             columnWidthMode={columnWidthMode}
             paperSize={paperSize}
             printLayoutMode={printLayoutMode}

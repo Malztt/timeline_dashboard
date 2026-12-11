@@ -58,6 +58,7 @@ import {
   buildMonthGridTemplate,
   computeMonthColumnWeights,
   parseCellDroppableId,
+  type BoardWidthMode,
   type ColumnWidthMode,
   type PaperSize,
   type PrintLayoutMode,
@@ -75,6 +76,7 @@ interface TimelineBoardProps {
   board: BoardSettings;
   projects: ProjectWithItems[];
   viewMode: ViewMode;
+  boardWidthMode: BoardWidthMode;
   columnWidthMode: ColumnWidthMode;
   paperSize: PaperSize;
   printLayoutMode: PrintLayoutMode;
@@ -263,6 +265,7 @@ export function TimelineBoard({
   board,
   projects,
   viewMode,
+  boardWidthMode,
   columnWidthMode,
   paperSize,
   printLayoutMode,
@@ -372,15 +375,31 @@ export function TimelineBoard({
   const projectFontScaleFactor = projectFontScalePct / 100;
   const persistedLeftColWidth = normalizeLeftColWidth(board.leftColWidth);
   const effectiveLeftColWidth = draftLeftColWidth ?? persistedLeftColWidth;
-  const fontKey = `${fontOption.id}:${fontScalePct}:${projectFontScalePct}:${effectiveLeftColWidth}`;
+  const isWideScrollMode = !compact && boardWidthMode === 'scroll';
+  const scrollCanvasWidthCss = `max(100%, calc(${monthCount} * 9.5rem + 18rem))`;
+  const fontKey = `${fontOption.id}:${fontScalePct}:${projectFontScalePct}:${effectiveLeftColWidth}:${isWideScrollMode ? 'wide' : 'fit'}`;
   const boardFontStyle = useMemo(
     () =>
       ({
         fontFamily: fontOption.cssFamily,
-        '--board-font-scale': String(fontScaleFactor),
-        '--board-project-font-scale': String(projectFontScaleFactor),
+        '--board-font-scale': compact
+          ? String(fontScaleFactor)
+          : isWideScrollMode
+            ? `calc(${fontScaleFactor} * var(--screen-edit-boost, 1.22))`
+            : `calc(${fontScaleFactor} * var(--screen-fit-boost, 1))`,
+        '--board-project-font-scale': compact
+          ? String(projectFontScaleFactor)
+          : isWideScrollMode
+            ? `calc(${projectFontScaleFactor} * var(--screen-edit-boost, 1.22))`
+            : `calc(${projectFontScaleFactor} * var(--screen-fit-boost, 1))`,
       }) as React.CSSProperties,
-    [fontOption.cssFamily, fontScaleFactor, projectFontScaleFactor]
+    [
+      fontOption.cssFamily,
+      fontScaleFactor,
+      projectFontScaleFactor,
+      compact,
+      isWideScrollMode,
+    ]
   );
 
   // Draggable resize handlers for the leftmost Timeline column (10%..30%, double-click resets to 15%)
@@ -996,7 +1015,11 @@ export function TimelineBoard({
   const renderTableHeaderRow = (allowEdit: boolean) => (
     <div
       data-table-header="true"
-      className="flex items-stretch border border-slate-400 bg-slate-200 text-slate-900 font-bold"
+      className={`flex items-stretch border border-slate-400 bg-slate-200 text-slate-900 font-bold ${
+        allowEdit
+          ? 'sticky top-0 z-[25] border-b-2 border-b-slate-500/80 shadow-[0_2px_6px_-1px_rgba(15,23,42,0.16)] print:static print:border-b print:border-b-slate-400 print:shadow-none'
+          : ''
+      }`}
     >
       {/* Left Header (dynamic leftColWidth%) + 1-click Bulk Vertical Align + Draggable Resizer */}
       <div
@@ -1006,9 +1029,11 @@ export function TimelineBoard({
             ? 'calc(10.5px * var(--board-project-font-scale, 1))'
             : 'calc(12px * var(--board-project-font-scale, 1))',
         }}
-        className={`group/lefthead relative shrink-0 border-r border-slate-400 flex items-center justify-center text-center ${
-          compact ? 'px-1 py-1' : 'px-2 py-2'
-        }`}
+        className={`group/lefthead shrink-0 border-r border-slate-400 flex items-center justify-center text-center ${
+          allowEdit && isWideScrollMode
+            ? 'sticky left-0 z-[30] bg-slate-200 shadow-[2px_0_5px_-2px_rgba(15,23,42,0.18)] print:static print:shadow-none'
+            : 'relative'
+        } ${compact ? 'px-1 py-1' : 'px-2 py-2'}`}
       >
         {allowEdit && editingHeader?.kind === 'leftHeader' ? (
           <input
@@ -1101,7 +1126,7 @@ export function TimelineBoard({
               }`}
             />
             {draftLeftColWidth !== null && (
-              <span className="pointer-events-none absolute -top-7 left-1/2 -translate-x-1/2 rounded bg-sky-600 px-1.5 py-0.5 text-[10px] font-bold text-white shadow-md whitespace-nowrap">
+              <span className="pointer-events-none absolute top-full mt-1 left-1/2 -translate-x-1/2 rounded bg-sky-600 px-1.5 py-0.5 text-[10px] font-bold text-white shadow-md whitespace-nowrap">
                 {draftLeftColWidth}%
               </span>
             )}
@@ -1554,8 +1579,15 @@ export function TimelineBoard({
   // Interactive Edit Mode with Drag & Drop + Inline Manual Page Break Bars
   // =========================================================================
   return (
-    <div className="a3-print-outer p-3 sm:p-4 overflow-x-auto">
-      <div className="a3-print-sheet min-w-[1280px] max-w-[1920px] mx-auto shadow-md rounded-md overflow-visible bg-white">
+    <div className="a3-print-outer p-3 sm:p-4">
+      <div
+        style={
+          isWideScrollMode ? { width: scrollCanvasWidthCss } : undefined
+        }
+        className={`a3-print-sheet mx-auto shadow-md rounded-md overflow-visible bg-white ${
+          isWideScrollMode ? '' : 'min-w-[1280px] max-w-full'
+        }`}
+      >
         <div className="a3-print-scaler">
           <DndContext
             sensors={sensors}
@@ -1632,6 +1664,7 @@ export function TimelineBoard({
                         totalProjects={projects.length}
                         compact={false}
                         readOnly={false}
+                        freezeLeftCol={isWideScrollMode}
                         hasPageBreakBefore={hasManualBreak}
                         hasCopiedItem={hasCopiedItem}
                         onEditProject={onEditProject}
