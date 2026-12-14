@@ -540,6 +540,7 @@ export interface CreateItemInput {
   type: ItemType;
   customColor: string | null;
   textAlign?: TextAlign;
+  fontScale?: number | null;
 }
 
 export function validateCreateItem(body: unknown): ValidationResult<CreateItemInput> {
@@ -648,6 +649,19 @@ export function validateCreateItem(body: unknown): ValidationResult<CreateItemIn
     textAlign = body.textAlign as TextAlign;
   }
 
+  let fontScale: number | null = null;
+  if (body.fontScale !== undefined && body.fontScale !== null) {
+    if (!isFiniteNumberInRange(body.fontScale, 60, 200)) {
+      return {
+        ok: false,
+        error: 'Invalid fontScale',
+        details: 'fontScale must be a finite number between 60 and 200, or null.',
+      };
+    }
+    const rounded = Math.round(body.fontScale);
+    fontScale = rounded === 100 ? null : rounded;
+  }
+
   return {
     ok: true,
     data: {
@@ -660,6 +674,7 @@ export function validateCreateItem(body: unknown): ValidationResult<CreateItemIn
       type,
       customColor,
       textAlign,
+      fontScale,
     },
   };
 }
@@ -674,6 +689,7 @@ export interface UpdateItemInput {
   type?: ItemType;
   customColor?: string | null;
   textAlign?: TextAlign;
+  fontScale?: number | null;
 }
 
 export function validateUpdateItem(body: unknown): ValidationResult<UpdateItemInput> {
@@ -786,6 +802,21 @@ export function validateUpdateItem(body: unknown): ValidationResult<UpdateItemIn
       };
     }
     out.textAlign = body.textAlign as TextAlign;
+  }
+
+  if (body.fontScale !== undefined) {
+    if (body.fontScale === null) {
+      out.fontScale = null;
+    } else if (isFiniteNumberInRange(body.fontScale, 60, 200)) {
+      const rounded = Math.round(body.fontScale);
+      out.fontScale = rounded === 100 ? null : rounded;
+    } else {
+      return {
+        ok: false,
+        error: 'Invalid fontScale',
+        details: 'fontScale must be a finite number between 60 and 200, or null.',
+      };
+    }
   }
 
   return { ok: true, data: out };

@@ -1294,7 +1294,7 @@ export function TimelineBoard({
                     data-board-project-font-scale={projectFontScalePct}
                     data-left-col-width={effectiveLeftColWidth}
                     style={boardFontStyle}
-                    className="relative w-full bg-white text-slate-900 pt-12"
+                    className="relative w-full bg-white text-slate-900"
                   >
                     <FloatingTitleBox
                       title={board.title}
@@ -1497,11 +1497,9 @@ export function TimelineBoard({
                       data-board-project-font-scale={projectFontScalePct}
                       data-left-col-width={effectiveLeftColWidth}
                       style={boardFontStyle}
-                      className={`relative w-full bg-white text-slate-900 ${
-                        isFirstPage ? 'pt-12' : ''
-                      }`}
+                      className="relative w-full bg-white text-slate-900"
                     >
-                      {/* Page 1: Floating Draggable Title Box */}
+                      {/* Page 1: Fixed Centered Title Header */}
                       {isFirstPage && (
                         <FloatingTitleBox
                           title={board.title}
@@ -1604,9 +1602,9 @@ export function TimelineBoard({
               data-board-project-font-scale={projectFontScalePct}
               data-left-col-width={effectiveLeftColWidth}
               style={boardFontStyle}
-              className="relative w-full bg-white text-slate-900 pt-16"
+              className="relative w-full bg-white text-slate-900 pt-2"
             >
-              {/* Floating, Draggable & Resizable Title Box */}
+              {/* Fixed Centered Title Header */}
               <FloatingTitleBox
                 title={board.title}
                 titleBox={board.titleBox ?? DEFAULT_TITLE_BOX}

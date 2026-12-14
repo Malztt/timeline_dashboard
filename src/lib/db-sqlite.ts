@@ -27,6 +27,7 @@ import {
   autoSyncItemType,
   dedupePageBreaks,
   formatMonthRange,
+  normalizeItemFontScale,
   normalizeItemType,
   normalizeTextAlign,
   normalizeVerticalAlign,
@@ -100,6 +101,7 @@ interface TimelineItemRow {
   type: string;
   custom_color: string | null;
   text_align: string | null;
+  font_scale?: number | null;
   created_at: string;
   updated_at: string;
 }
@@ -262,6 +264,7 @@ function mapItemRow(row: TimelineItemRow): TimelineItem {
     type: normalizeItemType(row.type),
     customColor: row.custom_color,
     textAlign: normalizeTextAlign(row.text_align),
+    fontScale: normalizeItemFontScale(row.font_scale),
   };
 }
 
@@ -313,6 +316,7 @@ function initSchema(db: Database.Database): void {
       type TEXT NOT NULL CHECK (type IN ('normal', 'range', 'meeting')),
       custom_color TEXT,
       text_align TEXT NOT NULL DEFAULT 'left' CHECK (text_align IN ('left', 'center', 'right')),
+      font_scale INTEGER,
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL
     );
@@ -376,6 +380,9 @@ function initSchema(db: Database.Database): void {
     db.exec(
       `ALTER TABLE timeline_items ADD COLUMN text_align TEXT NOT NULL DEFAULT 'left'`
     );
+  }
+  if (!itemColumns.some((col) => col.name === 'font_scale')) {
+    db.exec(`ALTER TABLE timeline_items ADD COLUMN font_scale INTEGER`);
   }
 
   // Safe auto-migration: migrate legacy singleton board_settings table into boards
@@ -549,8 +556,8 @@ function insertFullBoardInTx(
 
   const insertItem = db.prepare(
     `INSERT INTO timeline_items
-       (id, project_id, start_month, end_month, sort_order, date_label, title, type, custom_color, text_align, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+       (id, project_id, start_month, end_month, sort_order, date_label, title, type, custom_color, text_align, font_scale, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
   );
 
   data.projects.forEach((proj, projectIdx) => {
@@ -581,6 +588,7 @@ function insertFullBoardInTx(
         normalizeItemType(item.type),
         item.customColor ?? null,
         normalizeTextAlign(item.textAlign),
+        normalizeItemFontScale(item.fontScale),
         now,
         now
       );
@@ -701,8 +709,8 @@ export function createBoard(input: CreateBoardInput): BoardSummary {
       );
       const insertItem = db.prepare(
         `INSERT INTO timeline_items
-           (id, project_id, start_month, end_month, sort_order, date_label, title, type, custom_color, text_align, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+           (id, project_id, start_month, end_month, sort_order, date_label, title, type, custom_color, text_align, font_scale, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       );
 
       for (const proj of sourceProjects) {
@@ -748,6 +756,7 @@ export function createBoard(input: CreateBoardInput): BoardSummary {
             syncedType,
             item.custom_color,
             normalizeTextAlign(item.text_align),
+            normalizeItemFontScale(item.font_scale),
             now,
             now
           );
@@ -1201,8 +1210,8 @@ export function createItem(input: CreateItemInput): TimelineItem {
 
     db.prepare(
       `INSERT INTO timeline_items
-         (id, project_id, start_month, end_month, sort_order, date_label, title, type, custom_color, text_align, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+         (id, project_id, start_month, end_month, sort_order, date_label, title, type, custom_color, text_align, font_scale, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     ).run(
       id,
       input.projectId,
@@ -1214,6 +1223,7 @@ export function createItem(input: CreateItemInput): TimelineItem {
       normalizeItemType(input.type),
       input.customColor,
       normalizeTextAlign(input.textAlign),
+      normalizeItemFontScale(input.fontScale),
       now,
       now
     );
@@ -1294,12 +1304,16 @@ export function updateItem(id: string, patch: UpdateItemInput): TimelineItem {
     patch.textAlign !== undefined
       ? normalizeTextAlign(patch.textAlign)
       : normalizeTextAlign(existing.text_align);
+  const fontScale =
+    patch.fontScale !== undefined
+      ? normalizeItemFontScale(patch.fontScale)
+      : normalizeItemFontScale(existing.font_scale);
   const now = new Date().toISOString();
 
   db.prepare(
     `UPDATE timeline_items
      SET project_id = ?, start_month = ?, end_month = ?, sort_order = ?,
-         date_label = ?, title = ?, type = ?, custom_color = ?, text_align = ?, updated_at = ?
+         date_label = ?, title = ?, type = ?, custom_color = ?, text_align = ?, font_scale = ?, updated_at = ?
      WHERE id = ?`
   ).run(
     projectId,
@@ -1311,6 +1325,7 @@ export function updateItem(id: string, patch: UpdateItemInput): TimelineItem {
     type,
     customColor,
     textAlign,
+    fontScale,
     now,
     id
   );

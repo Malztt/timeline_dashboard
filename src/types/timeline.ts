@@ -74,6 +74,7 @@ export interface TimelineItem {
   type: ItemType;
   customColor: string | null;
   textAlign?: TextAlign;
+  fontScale?: number | null; // 60..200 (%), null/undefined = 100% (default)
 }
 
 export interface ProjectWithItems {

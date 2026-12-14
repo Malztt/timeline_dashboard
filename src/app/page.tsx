@@ -1392,6 +1392,7 @@ export default function TimelineDashboardPage() {
             type: item.type,
             customColor: item.customColor,
             textAlign: item.textAlign ?? 'left',
+            fontScale: item.fontScale ?? null,
           }),
         });
         if (!res.ok) {
@@ -1446,6 +1447,7 @@ export default function TimelineDashboardPage() {
             type: source.type,
             customColor: source.customColor,
             textAlign: source.textAlign ?? 'left',
+            fontScale: source.fontScale ?? null,
           }),
         });
         if (!res.ok) {

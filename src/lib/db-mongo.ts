@@ -27,6 +27,7 @@ import {
   autoSyncItemType,
   dedupePageBreaks,
   formatMonthRange,
+  normalizeItemFontScale,
   normalizeItemType,
   normalizeTextAlign,
   normalizeVerticalAlign,
@@ -87,6 +88,7 @@ interface TimelineItemDoc {
   type: ItemType;
   customColor: string | null;
   textAlign?: TextAlign;
+  fontScale?: number | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -299,6 +301,7 @@ function mapItemDoc(doc: TimelineItemDoc): TimelineItem {
     type: normalizeItemType(doc.type),
     customColor: doc.customColor ?? null,
     textAlign: normalizeTextAlign(doc.textAlign),
+    fontScale: normalizeItemFontScale(doc.fontScale),
   };
 }
 
@@ -378,6 +381,7 @@ function buildDocsFromReplaceInput(
         type: normalizeItemType(item.type),
         customColor: item.customColor ?? null,
         textAlign: normalizeTextAlign(item.textAlign),
+        fontScale: normalizeItemFontScale(item.fontScale),
         createdAt: now,
         updatedAt: now,
       });
@@ -568,6 +572,7 @@ export async function createBoard(input: CreateBoardInput): Promise<BoardSummary
           endMonth: clampedEnd,
           type: syncedType,
           textAlign: normalizeTextAlign(item.textAlign),
+          fontScale: normalizeItemFontScale(item.fontScale),
           createdAt: now,
           updatedAt: now,
         };
@@ -1028,6 +1033,7 @@ export async function createItem(input: CreateItemInput): Promise<TimelineItem> 
     type: normalizeItemType(input.type),
     customColor: input.customColor,
     textAlign: normalizeTextAlign(input.textAlign),
+    fontScale: normalizeItemFontScale(input.fontScale),
     createdAt: now,
     updatedAt: now,
   };
@@ -1094,6 +1100,10 @@ export async function updateItem(
     patch.textAlign !== undefined
       ? normalizeTextAlign(patch.textAlign)
       : normalizeTextAlign(existing.textAlign);
+  const fontScale =
+    patch.fontScale !== undefined
+      ? normalizeItemFontScale(patch.fontScale)
+      : normalizeItemFontScale(existing.fontScale);
   const now = new Date().toISOString();
 
   const updateFields: Partial<TimelineItemDoc> = {
@@ -1106,6 +1116,7 @@ export async function updateItem(
     type,
     customColor,
     textAlign,
+    fontScale,
     updatedAt: now,
   };
 

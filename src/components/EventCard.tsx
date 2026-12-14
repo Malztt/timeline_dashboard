@@ -246,8 +246,8 @@ export function EventCardContent({
         className={alignClass}
         style={{
           fontSize: compact
-            ? 'calc(9px * var(--board-font-scale, 1))'
-            : 'calc(10.5px * var(--board-font-scale, 1))',
+            ? `calc(9px * var(--board-font-scale, 1) * ${(item.fontScale ?? 100) / 100})`
+            : `calc(10.5px * var(--board-font-scale, 1) * ${(item.fontScale ?? 100) / 100})`,
         }}
       >
         {item.dateLabel && (

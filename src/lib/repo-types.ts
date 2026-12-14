@@ -28,6 +28,7 @@ export interface SeedItemInput {
   type: ItemType;
   customColor: string | null;
   textAlign?: TextAlign;
+  fontScale?: number | null;
 }
 
 export interface SeedProjectInput {
@@ -115,6 +116,14 @@ export function normalizeVerticalAlign(raw: unknown): VerticalAlign {
 export function normalizeTextAlign(raw: unknown): TextAlign {
   if (raw === 'left' || raw === 'center' || raw === 'right') return raw;
   return 'left';
+}
+
+export function normalizeItemFontScale(raw: unknown): number | null {
+  if (raw === null || raw === undefined) return null;
+  const n = typeof raw === 'number' ? raw : Number(raw);
+  if (!Number.isFinite(n)) return null;
+  const clamped = Math.round(Math.min(200, Math.max(60, n)));
+  return clamped === 100 ? null : clamped;
 }
 
 export function dedupePageBreaks(raw: unknown): string[] {
