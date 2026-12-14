@@ -27,6 +27,8 @@ import {
   autoSyncItemType,
   dedupePageBreaks,
   formatMonthRange,
+  normalizeItemBorderColor,
+  normalizeItemBorderWidth,
   normalizeItemFontScale,
   normalizeItemType,
   normalizeTextAlign,
@@ -87,6 +89,8 @@ interface TimelineItemDoc {
   title: string;
   type: ItemType;
   customColor: string | null;
+  borderColor?: string | null;
+  borderWidth?: number | null;
   textAlign?: TextAlign;
   fontScale?: number | null;
   createdAt: string;
@@ -300,6 +304,8 @@ function mapItemDoc(doc: TimelineItemDoc): TimelineItem {
     title: doc.title ?? '',
     type: normalizeItemType(doc.type),
     customColor: doc.customColor ?? null,
+    borderColor: normalizeItemBorderColor(doc.borderColor),
+    borderWidth: normalizeItemBorderWidth(doc.borderWidth),
     textAlign: normalizeTextAlign(doc.textAlign),
     fontScale: normalizeItemFontScale(doc.fontScale),
   };
@@ -380,6 +386,8 @@ function buildDocsFromReplaceInput(
         title: item.title ?? '',
         type: normalizeItemType(item.type),
         customColor: item.customColor ?? null,
+        borderColor: normalizeItemBorderColor(item.borderColor),
+        borderWidth: normalizeItemBorderWidth(item.borderWidth),
         textAlign: normalizeTextAlign(item.textAlign),
         fontScale: normalizeItemFontScale(item.fontScale),
         createdAt: now,
@@ -572,6 +580,8 @@ export async function createBoard(input: CreateBoardInput): Promise<BoardSummary
           endMonth: clampedEnd,
           type: syncedType,
           textAlign: normalizeTextAlign(item.textAlign),
+          borderColor: normalizeItemBorderColor(item.borderColor),
+          borderWidth: normalizeItemBorderWidth(item.borderWidth),
           fontScale: normalizeItemFontScale(item.fontScale),
           createdAt: now,
           updatedAt: now,
@@ -1032,6 +1042,8 @@ export async function createItem(input: CreateItemInput): Promise<TimelineItem> 
     title: input.title,
     type: normalizeItemType(input.type),
     customColor: input.customColor,
+    borderColor: normalizeItemBorderColor(input.borderColor),
+    borderWidth: normalizeItemBorderWidth(input.borderWidth),
     textAlign: normalizeTextAlign(input.textAlign),
     fontScale: normalizeItemFontScale(input.fontScale),
     createdAt: now,
@@ -1096,6 +1108,14 @@ export async function updateItem(
   const type = autoSyncItemType(baseType, startMonth, endMonth, patch.type);
   const customColor =
     patch.customColor !== undefined ? patch.customColor : existing.customColor;
+  const borderColor =
+    patch.borderColor !== undefined
+      ? normalizeItemBorderColor(patch.borderColor)
+      : normalizeItemBorderColor(existing.borderColor);
+  const borderWidth =
+    patch.borderWidth !== undefined
+      ? normalizeItemBorderWidth(patch.borderWidth)
+      : normalizeItemBorderWidth(existing.borderWidth);
   const textAlign =
     patch.textAlign !== undefined
       ? normalizeTextAlign(patch.textAlign)
@@ -1115,6 +1135,8 @@ export async function updateItem(
     title,
     type,
     customColor,
+    borderColor,
+    borderWidth,
     textAlign,
     fontScale,
     updatedAt: now,

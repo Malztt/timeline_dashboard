@@ -539,6 +539,8 @@ export interface CreateItemInput {
   title: string;
   type: ItemType;
   customColor: string | null;
+  borderColor?: string | null;
+  borderWidth?: number | null;
   textAlign?: TextAlign;
   fontScale?: number | null;
 }
@@ -649,6 +651,31 @@ export function validateCreateItem(body: unknown): ValidationResult<CreateItemIn
     textAlign = body.textAlign as TextAlign;
   }
 
+  let borderColor: string | null = null;
+  if (body.borderColor !== undefined && body.borderColor !== null) {
+    if (typeof body.borderColor !== 'string' || !isValidHexColor(body.borderColor)) {
+      return {
+        ok: false,
+        error: 'Invalid borderColor',
+        details: 'borderColor must be a valid #RRGGBB hex string or null.',
+      };
+    }
+    borderColor = normalizeHexColor(body.borderColor);
+  }
+
+  let borderWidth: number | null = null;
+  if (body.borderWidth !== undefined && body.borderWidth !== null) {
+    if (!isFiniteNumberInRange(body.borderWidth, 0, 3)) {
+      return {
+        ok: false,
+        error: 'Invalid borderWidth',
+        details: 'borderWidth must be a finite number between 0 and 3, or null.',
+      };
+    }
+    const rounded = Math.round(body.borderWidth);
+    borderWidth = rounded === 1 ? null : rounded;
+  }
+
   let fontScale: number | null = null;
   if (body.fontScale !== undefined && body.fontScale !== null) {
     if (!isFiniteNumberInRange(body.fontScale, 60, 200)) {
@@ -673,6 +700,8 @@ export function validateCreateItem(body: unknown): ValidationResult<CreateItemIn
       title,
       type,
       customColor,
+      borderColor,
+      borderWidth,
       textAlign,
       fontScale,
     },
@@ -688,6 +717,8 @@ export interface UpdateItemInput {
   title?: string;
   type?: ItemType;
   customColor?: string | null;
+  borderColor?: string | null;
+  borderWidth?: number | null;
   textAlign?: TextAlign;
   fontScale?: number | null;
 }
@@ -802,6 +833,35 @@ export function validateUpdateItem(body: unknown): ValidationResult<UpdateItemIn
       };
     }
     out.textAlign = body.textAlign as TextAlign;
+  }
+
+  if (body.borderColor !== undefined) {
+    if (body.borderColor === null) {
+      out.borderColor = null;
+    } else if (typeof body.borderColor === 'string' && isValidHexColor(body.borderColor)) {
+      out.borderColor = normalizeHexColor(body.borderColor);
+    } else {
+      return {
+        ok: false,
+        error: 'Invalid borderColor',
+        details: 'borderColor must be a valid #RRGGBB hex string or null.',
+      };
+    }
+  }
+
+  if (body.borderWidth !== undefined) {
+    if (body.borderWidth === null) {
+      out.borderWidth = null;
+    } else if (isFiniteNumberInRange(body.borderWidth, 0, 3)) {
+      const rounded = Math.round(body.borderWidth);
+      out.borderWidth = rounded === 1 ? null : rounded;
+    } else {
+      return {
+        ok: false,
+        error: 'Invalid borderWidth',
+        details: 'borderWidth must be a finite number between 0 and 3, or null.',
+      };
+    }
   }
 
   if (body.fontScale !== undefined) {

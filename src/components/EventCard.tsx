@@ -63,17 +63,12 @@ export function EventCardContent({
       : textAlign === 'right'
         ? 'text-right'
         : 'text-left';
-  const borderColor = isMultiMonth
-    ? item.type === 'meeting'
-      ? '#9A3412'
-      : '#1E293B'
-    : style.border;
 
   return (
     <div
       onClick={readOnly ? undefined : onClick}
       className={`group/card relative select-none transition-shadow ${
-        floating ? 'rounded-[4px] shadow-md' : 'rounded-[3px]'
+        floating ? 'rounded-[4px] shadow-xs' : 'rounded-[3px]'
       } ${
         compact ? 'px-1 py-[1px] leading-[1.12]' : 'px-1.5 py-1 leading-[1.25]'
       } ${
@@ -87,10 +82,10 @@ export function EventCardContent({
       }`}
       style={{
         backgroundColor: style.bg,
-        borderColor,
+        borderColor: style.border,
         color: style.text,
-        borderWidth: isMultiMonth ? '2px' : '1px',
-        borderStyle: 'solid',
+        borderWidth: `${style.borderWidth}px`,
+        borderStyle: style.borderWidth > 0 ? 'solid' : 'none',
       }}
     >
       {/* Hover Quick Actions (Edit Mode only, never printed) */}

@@ -27,6 +27,8 @@ export interface ItemFormPayload {
   title: string;
   type: ItemType;
   customColor: string | null;
+  borderColor: string | null;
+  borderWidth: number | null;
   textAlign: TextAlign;
   fontScale: number | null;
 }
@@ -46,6 +48,20 @@ interface ItemModalProps {
 }
 
 const ITEM_TYPES: ItemType[] = ['normal', 'range', 'meeting'];
+const BORDER_WIDTH_OPTIONS: Array<{ value: number; label: string }> = [
+  { value: 0, label: 'ไม่มีขอบ' },
+  { value: 1, label: 'บาง (1px)' },
+  { value: 2, label: 'กลาง (2px)' },
+  { value: 3, label: 'หนา (3px)' },
+];
+const BORDER_COLOR_PRESETS: Array<{ label: string; color: string }> = [
+  { label: 'เทาอ่อน', color: '#CBD5E1' },
+  { label: 'เข้ม', color: '#0F172A' },
+  { label: 'น้ำเงิน', color: '#0284C7' },
+  { label: 'แดง', color: '#DC2626' },
+  { label: 'เขียว', color: '#059669' },
+  { label: 'ส้ม', color: '#D97706' },
+];
 const MIN_ITEM_FONT_SCALE = 60;
 const MAX_ITEM_FONT_SCALE = 200;
 const ITEM_FONT_SCALE_STEP = 10;
@@ -80,6 +96,9 @@ export function ItemModal({
   const [fontScale, setFontScale] = useState<number>(100);
   const [useCustomColor, setUseCustomColor] = useState(false);
   const [customColor, setCustomColor] = useState('#E0F2FE');
+  const [useCustomBorder, setUseCustomBorder] = useState(false);
+  const [borderColor, setBorderColor] = useState('#334155');
+  const [borderWidth, setBorderWidth] = useState<number>(1);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -104,6 +123,28 @@ export function ItemModal({
         setUseCustomColor(false);
         setCustomColor('#E0F2FE');
       }
+      const hasCustomBorderColor = Boolean(
+        item.borderColor && isValidHexColor(item.borderColor)
+      );
+      const hasCustomBorderWidth =
+        typeof item.borderWidth === 'number' &&
+        Number.isFinite(item.borderWidth) &&
+        item.borderWidth !== 1;
+      if (hasCustomBorderColor || hasCustomBorderWidth) {
+        setUseCustomBorder(true);
+        setBorderColor(
+          hasCustomBorderColor ? item.borderColor!.toUpperCase() : '#334155'
+        );
+        setBorderWidth(
+          typeof item.borderWidth === 'number' && Number.isFinite(item.borderWidth)
+            ? Math.min(3, Math.max(0, Math.round(item.borderWidth)))
+            : 1
+        );
+      } else {
+        setUseCustomBorder(false);
+        setBorderColor('#334155');
+        setBorderWidth(1);
+      }
     } else {
       setProjectId(defaultProjectId || projects[0]?.id || '');
       const maxMonth = Math.max(1, months.length);
@@ -117,6 +158,9 @@ export function ItemModal({
       setFontScale(100);
       setUseCustomColor(false);
       setCustomColor('#E0F2FE');
+      setUseCustomBorder(false);
+      setBorderColor('#334155');
+      setBorderWidth(1);
     }
     setError(null);
   }, [open, item, defaultProjectId, defaultMonth, projects, months.length]);
@@ -154,16 +198,12 @@ export function ItemModal({
     }
   };
 
-  const isMultiMonth = endMonth > startMonth;
   const previewStyle = getCardVisualStyle({
     type,
     customColor: useCustomColor && isValidHexColor(customColor) ? customColor : null,
+    borderColor: useCustomBorder && isValidHexColor(borderColor) ? borderColor : null,
+    borderWidth: useCustomBorder ? borderWidth : null,
   });
-  const previewBorderColor = isMultiMonth
-    ? type === 'meeting'
-      ? '#9A3412'
-      : '#1E293B'
-    : previewStyle.border;
   const previewAlignClass =
     textAlign === 'center'
       ? 'text-center'
@@ -189,7 +229,11 @@ export function ItemModal({
       return;
     }
     if (useCustomColor && !isValidHexColor(customColor.trim())) {
-      setError('รหัสสีที่กำหนดเองต้องอยู่ในรูปแบบ #RRGGBB');
+      setError('รหัสสีพื้นหลังต้องอยู่ในรูปแบบ #RRGGBB');
+      return;
+    }
+    if (useCustomBorder && borderWidth > 0 && !isValidHexColor(borderColor.trim())) {
+      setError('รหัสสีเส้นขอบต้องอยู่ในรูปแบบ #RRGGBB');
       return;
     }
     setError(null);
@@ -201,6 +245,12 @@ export function ItemModal({
       title: title.trim(),
       type,
       customColor: useCustomColor ? customColor.trim().toUpperCase() : null,
+      borderColor:
+        useCustomBorder && borderWidth > 0
+          ? borderColor.trim().toUpperCase()
+          : null,
+      borderWidth:
+        useCustomBorder ? (borderWidth === 1 ? null : borderWidth) : null,
       textAlign,
       fontScale: fontScale === 100 ? null : fontScale,
     });
@@ -327,15 +377,13 @@ export function ItemModal({
             </div>
 
             <div
-              className={`rounded px-3 py-2 leading-snug ${previewAlignClass} ${
-                isMultiMonth ? 'shadow-md' : 'shadow-xs'
-              }`}
+              className={`rounded px-3 py-2 leading-snug shadow-xs ${previewAlignClass}`}
               style={{
                 backgroundColor: previewStyle.bg,
-                borderColor: previewBorderColor,
+                borderColor: previewStyle.border,
                 color: previewStyle.text,
-                borderWidth: isMultiMonth ? '2px' : '1px',
-                borderStyle: 'solid',
+                borderWidth: `${previewStyle.borderWidth}px`,
+                borderStyle: previewStyle.borderWidth > 0 ? 'solid' : 'none',
                 fontSize: `${Math.round(13 * (fontScale / 100) * 10) / 10}px`,
               }}
             >
@@ -458,7 +506,7 @@ export function ItemModal({
                       className="w-4 h-4 rounded shrink-0"
                       style={{
                         backgroundColor: st.bg,
-                        border: `${t === 'range' ? '2px' : '1px'} solid ${st.border}`,
+                        border: `1px solid ${st.border}`,
                       }}
                     />
                     <span className="truncate">{st.label}</span>
@@ -506,6 +554,96 @@ export function ItemModal({
                   maxLength={7}
                   className="w-32 rounded-md border border-slate-300 px-2.5 py-1.5 text-sm font-mono uppercase bg-white"
                 />
+              </div>
+            )}
+          </div>
+
+          {/* Optional Custom Border */}
+          <div className="rounded-lg border border-slate-200 p-3.5 bg-slate-50/60">
+            <div className="flex items-center justify-between">
+              <label className="inline-flex items-center gap-2 text-sm font-semibold text-slate-700 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={useCustomBorder}
+                  onChange={(e) => {
+                    const checked = e.target.checked;
+                    setUseCustomBorder(checked);
+                    if (checked && borderWidth === 1 && borderColor === '#334155') {
+                      setBorderWidth(2);
+                    }
+                  }}
+                  className="w-4 h-4 rounded border-slate-300 text-sky-600 focus:ring-sky-500"
+                />
+                กำหนดเส้นขอบกล่องเอง (Border)
+              </label>
+              {useCustomBorder && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setUseCustomBorder(false);
+                    setBorderColor('#334155');
+                    setBorderWidth(1);
+                  }}
+                  className="inline-flex items-center gap-1 text-xs font-medium text-slate-500 hover:text-slate-800"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  ใช้ขอบเริ่มต้น
+                </button>
+              )}
+            </div>
+            {useCustomBorder && (
+              <div className="mt-3 space-y-2.5">
+                {/* Border Thickness */}
+                <div className="grid grid-cols-4 gap-1.5">
+                  {BORDER_WIDTH_OPTIONS.map((opt) => (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      onClick={() => setBorderWidth(opt.value)}
+                      className={`rounded-md border px-2 py-1.5 text-xs font-semibold transition-colors ${
+                        borderWidth === opt.value
+                          ? 'border-sky-500 bg-sky-50 text-sky-900 ring-1 ring-sky-500/30'
+                          : 'border-slate-200 bg-white hover:bg-slate-100 text-slate-700'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+
+                {/* Border Color */}
+                {borderWidth > 0 && (
+                  <div className="flex flex-wrap items-center gap-2">
+                    {BORDER_COLOR_PRESETS.map((preset) => (
+                      <button
+                        key={preset.color}
+                        type="button"
+                        onClick={() => setBorderColor(preset.color)}
+                        title={`สีขอบ: ${preset.label}`}
+                        className={`w-6 h-6 rounded-md border transition-transform hover:scale-105 ${
+                          borderColor.toUpperCase() === preset.color
+                            ? 'ring-2 ring-sky-500 border-white'
+                            : 'border-slate-300'
+                        }`}
+                        style={{ backgroundColor: preset.color }}
+                      />
+                    ))}
+                    <input
+                      type="color"
+                      value={isValidHexColor(borderColor) ? borderColor : '#334155'}
+                      onChange={(e) => setBorderColor(e.target.value.toUpperCase())}
+                      title="เลือกสีเส้นขอบเอง"
+                      className="w-8 h-8 rounded border border-slate-300 cursor-pointer p-0.5 bg-white"
+                    />
+                    <input
+                      type="text"
+                      value={borderColor}
+                      onChange={(e) => setBorderColor(e.target.value)}
+                      maxLength={7}
+                      className="w-28 rounded-md border border-slate-300 px-2.5 py-1 text-xs font-mono uppercase bg-white"
+                    />
+                  </div>
+                )}
               </div>
             )}
           </div>

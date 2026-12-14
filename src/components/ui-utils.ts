@@ -159,17 +159,28 @@ export function getSwimlaneTint(hex: string, mixWhite = 0.25): string {
   return `rgb(${nr}, ${ng}, ${nb})`;
 }
 
-export function getCardVisualStyle(item: Pick<TimelineItem, 'type' | 'customColor'>) {
+export function getCardVisualStyle(
+  item: Pick<TimelineItem, 'type' | 'customColor' | 'borderColor' | 'borderWidth'>
+) {
   const base = ITEM_TYPE_STYLES[item.type] ?? ITEM_TYPE_STYLES.normal;
   const bg = item.customColor && isValidHexColor(item.customColor) ? item.customColor : base.bg;
   const text = item.customColor && isValidHexColor(item.customColor)
     ? getContrastTextColor(item.customColor)
     : base.text;
+  const border =
+    item.borderColor && isValidHexColor(item.borderColor)
+      ? item.borderColor
+      : base.border;
+  const borderWidth =
+    typeof item.borderWidth === 'number' && Number.isFinite(item.borderWidth)
+      ? Math.min(3, Math.max(0, Math.round(item.borderWidth)))
+      : 1;
   return {
     bg,
-    border: base.border,
+    border,
+    borderWidth,
     text,
-    isBoldBorder: item.type === 'range',
+    isBoldBorder: borderWidth >= 2,
   };
 }
 

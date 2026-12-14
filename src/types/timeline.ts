@@ -73,6 +73,8 @@ export interface TimelineItem {
   title: string;
   type: ItemType;
   customColor: string | null;
+  borderColor?: string | null;
+  borderWidth?: number | null; // 0..3 px, null/undefined = 1px default
   textAlign?: TextAlign;
   fontScale?: number | null; // 60..200 (%), null/undefined = 100% (default)
 }
@@ -105,7 +107,7 @@ export const ITEM_TYPE_STYLES: Record<
   range: {
     label: 'ช่วงเวลา / ข้ามเดือน',
     bg: '#FFFFFF',
-    border: '#334155',
+    border: '#CBD5E1',
     text: '#0F172A',
   },
   meeting: {

@@ -277,6 +277,55 @@ export default function TimelineDashboardPage() {
     projectFontScale?: number;
   }>({});
 
+  // Undo / Redo history stacks (per active board)
+  const undoStackRef = useRef<Array<{ board: BoardSettings; projects: ProjectWithItems[] }>>([]);
+  const redoStackRef = useRef<Array<{ board: BoardSettings; projects: ProjectWithItems[] }>>([]);
+  const [canUndo, setCanUndo] = useState(false);
+  const [canRedo, setCanRedo] = useState(false);
+  const [undoRedoBusy, setUndoRedoBusy] = useState(false);
+  const undoRedoBusyRef = useRef(false);
+
+  const syncHistoryFlags = useCallback(() => {
+    setCanUndo(undoStackRef.current.length > 0);
+    setCanRedo(redoStackRef.current.length > 0);
+  }, []);
+
+  const clearHistory = useCallback(() => {
+    undoStackRef.current = [];
+    redoStackRef.current = [];
+    syncHistoryFlags();
+  }, [syncHistoryFlags]);
+
+  const cloneSnapshot = (
+    b: BoardSettings,
+    p: ProjectWithItems[]
+  ): { board: BoardSettings; projects: ProjectWithItems[] } => ({
+    board: {
+      ...b,
+      months: [...b.months],
+      notes: [...b.notes],
+      pageBreaks: [...(b.pageBreaks ?? [])],
+      titleBox: { ...b.titleBox },
+    },
+    projects: p.map((proj) => ({
+      ...proj,
+      items: proj.items.map((item) => ({ ...item })),
+    })),
+  });
+
+  const pushUndoSnapshot = useCallback(() => {
+    const currentBoard = boardRef.current;
+    if (!currentBoard) return;
+    const snap = cloneSnapshot(currentBoard, projectsRef.current);
+    undoStackRef.current = [...undoStackRef.current.slice(-39), snap];
+    redoStackRef.current = [];
+    syncHistoryFlags();
+  }, [syncHistoryFlags]);
+
+  useEffect(() => {
+    clearHistory();
+  }, [activeBoardId, clearHistory]);
+
   const clearPendingFontScaleTimer = useCallback(() => {
     if (fontScaleDebounceRef.current !== null) {
       window.clearTimeout(fontScaleDebounceRef.current);
@@ -990,6 +1039,7 @@ export default function TimelineDashboardPage() {
     ) => {
       const currentBoard = boardRef.current;
       if (!currentBoard) return;
+      pushUndoSnapshot();
       const prevBoard = currentBoard;
       setBoard((prev) =>
         prev
@@ -1024,7 +1074,7 @@ export default function TimelineDashboardPage() {
         );
       }
     },
-    [apiFetch, pushToast]
+    [apiFetch, pushToast, pushUndoSnapshot]
   );
 
   const handleChangeFontFamily = useCallback(
@@ -1137,6 +1187,7 @@ export default function TimelineDashboardPage() {
     }) => {
       setSaving(true);
       try {
+        pushUndoSnapshot();
         if (editingProject) {
           const res = await apiFetch(`/api/projects/${editingProject.id}`, {
             method: 'PATCH',
@@ -1176,7 +1227,7 @@ export default function TimelineDashboardPage() {
         setSaving(false);
       }
     },
-    [apiFetch, editingProject, pushToast]
+    [apiFetch, editingProject, pushToast, pushUndoSnapshot]
   );
 
   const handleRequestDeleteProject = useCallback(
@@ -1189,6 +1240,7 @@ export default function TimelineDashboardPage() {
         confirmLabel: 'ลบโครงการ',
         danger: true,
         onConfirm: async () => {
+          pushUndoSnapshot();
           const res = await apiFetch(`/api/projects/${project.id}`, {
             method: 'DELETE',
           });
@@ -1205,7 +1257,7 @@ export default function TimelineDashboardPage() {
         },
       });
     },
-    [apiFetch, pushToast]
+    [apiFetch, pushToast, pushUndoSnapshot]
   );
 
   const handleMoveProject = useCallback(
@@ -1213,6 +1265,7 @@ export default function TimelineDashboardPage() {
       const currentProjects = projectsRef.current;
       const targetIndex = index + direction;
       if (targetIndex < 0 || targetIndex >= currentProjects.length) return;
+      pushUndoSnapshot();
       const prevProjects = currentProjects;
       const nextProjects = [...currentProjects];
       const [moved] = nextProjects.splice(index, 1);
@@ -1237,11 +1290,12 @@ export default function TimelineDashboardPage() {
         );
       }
     },
-    [apiFetch, pushToast]
+    [apiFetch, pushToast, pushUndoSnapshot]
   );
 
   const handleUpdateProjectAlign = useCallback(
     async (projectId: string, verticalAlign: VerticalAlign) => {
+      pushUndoSnapshot();
       const prevProjects = projectsRef.current;
       setProjects((prev) =>
         prev.map((p) => (p.id === projectId ? { ...p, verticalAlign } : p))
@@ -1270,11 +1324,12 @@ export default function TimelineDashboardPage() {
         );
       }
     },
-    [apiFetch, pushToast]
+    [apiFetch, pushToast, pushUndoSnapshot]
   );
 
   const handleAlignAllProjects = useCallback(
     async (verticalAlign: VerticalAlign) => {
+      pushUndoSnapshot();
       const prevProjects = projectsRef.current;
       setProjects((prev) => prev.map((p) => ({ ...p, verticalAlign })));
       const label =
@@ -1301,7 +1356,7 @@ export default function TimelineDashboardPage() {
         );
       }
     },
-    [apiFetch, pushToast]
+    [apiFetch, pushToast, pushUndoSnapshot]
   );
 
   // Item CRUD + Drag/Drop Move + Span Resize (stable references)
@@ -1323,6 +1378,7 @@ export default function TimelineDashboardPage() {
     async (payload: ItemFormPayload) => {
       setSaving(true);
       try {
+        pushUndoSnapshot();
         if (editingItem) {
           const res = await apiFetch(`/api/items/${editingItem.id}`, {
             method: 'PATCH',
@@ -1374,12 +1430,13 @@ export default function TimelineDashboardPage() {
         setSaving(false);
       }
     },
-    [apiFetch, editingItem, pushToast]
+    [apiFetch, editingItem, pushToast, pushUndoSnapshot]
   );
 
   const handleDuplicateItem = useCallback(
     async (item: TimelineItem) => {
       try {
+        pushUndoSnapshot();
         const res = await apiFetch('/api/items', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -1391,6 +1448,8 @@ export default function TimelineDashboardPage() {
             title: item.title,
             type: item.type,
             customColor: item.customColor,
+            borderColor: item.borderColor ?? null,
+            borderWidth: item.borderWidth ?? null,
             textAlign: item.textAlign ?? 'left',
             fontScale: item.fontScale ?? null,
           }),
@@ -1416,7 +1475,7 @@ export default function TimelineDashboardPage() {
         );
       }
     },
-    [apiFetch, pushToast]
+    [apiFetch, pushToast, pushUndoSnapshot]
   );
 
   const handleCopyItem = useCallback(
@@ -1435,6 +1494,7 @@ export default function TimelineDashboardPage() {
       const duration = Math.max(0, source.endMonth - source.startMonth);
       const endMonth = Math.min(maxMonth, targetMonth + duration);
       try {
+        pushUndoSnapshot();
         const res = await apiFetch('/api/items', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -1446,6 +1506,8 @@ export default function TimelineDashboardPage() {
             title: source.title,
             type: source.type,
             customColor: source.customColor,
+            borderColor: source.borderColor ?? null,
+            borderWidth: source.borderWidth ?? null,
             textAlign: source.textAlign ?? 'left',
             fontScale: source.fontScale ?? null,
           }),
@@ -1470,11 +1532,12 @@ export default function TimelineDashboardPage() {
         );
       }
     },
-    [apiFetch, pushToast]
+    [apiFetch, pushToast, pushUndoSnapshot]
   );
 
   const handleDeleteItemById = useCallback(
     async (itemId: string) => {
+      pushUndoSnapshot();
       const prevProjects = projectsRef.current;
       setProjects((prev) =>
         prev.map((p) => ({
@@ -1499,7 +1562,7 @@ export default function TimelineDashboardPage() {
         );
       }
     },
-    [apiFetch, pushToast]
+    [apiFetch, pushToast, pushUndoSnapshot]
   );
 
   const handleDeleteItem = useCallback(
@@ -1511,6 +1574,7 @@ export default function TimelineDashboardPage() {
 
   const handleMoveItem = useCallback(
     async (req: MoveItemRequest) => {
+      pushUndoSnapshot();
       const prevProjects = projectsRef.current;
       setProjects((prev) => applyOptimisticMove(prev, req));
 
@@ -1538,7 +1602,7 @@ export default function TimelineDashboardPage() {
         );
       }
     },
-    [apiFetch, pushToast]
+    [apiFetch, pushToast, pushUndoSnapshot]
   );
 
   const handleResizeSpan = useCallback(
@@ -1559,6 +1623,7 @@ export default function TimelineDashboardPage() {
   const handleUpdateItemAlign = useCallback(
     async (item: TimelineItem, textAlign: TextAlign) => {
       if ((item.textAlign ?? 'left') === textAlign) return;
+      pushUndoSnapshot();
       const prevProjects = projectsRef.current;
       setProjects((prev) =>
         prev.map((p) =>
@@ -1589,8 +1654,166 @@ export default function TimelineDashboardPage() {
         );
       }
     },
+    [apiFetch, pushToast, pushUndoSnapshot]
+  );
+
+  // Restore a board snapshot to DB (used by Undo & Redo)
+  const restoreBoardSnapshot = useCallback(
+    async (
+      target: { board: BoardSettings; projects: ProjectWithItems[] },
+      direction: 'undo' | 'redo'
+    ) => {
+      const prevBoard = boardRef.current;
+      const prevProjects = projectsRef.current;
+      if (!prevBoard) return;
+
+      undoRedoBusyRef.current = true;
+      setUndoRedoBusy(true);
+      setBoard(target.board);
+      setProjects(target.projects);
+
+      try {
+        const payload = {
+          board: {
+            title: target.board.title,
+            leftHeader: target.board.leftHeader,
+            rightHeader: target.board.rightHeader,
+            months: target.board.months,
+            notes: target.board.notes,
+            titleBox: target.board.titleBox,
+            pageBreaks: target.board.pageBreaks,
+            fontFamily: target.board.fontFamily,
+            fontScale: target.board.fontScale,
+            projectFontScale: target.board.projectFontScale,
+            leftColWidth: target.board.leftColWidth,
+          },
+          projects: target.projects.map((p, pIdx) => ({
+            sortOrder: pIdx,
+            title: p.title,
+            color: p.color,
+            asOfDate: p.asOfDate,
+            verticalAlign: p.verticalAlign,
+            items: p.items.map((item, iIdx) => ({
+              startMonth: item.startMonth,
+              endMonth: item.endMonth,
+              sortOrder: typeof item.sortOrder === 'number' ? item.sortOrder : iIdx,
+              dateLabel: item.dateLabel,
+              title: item.title,
+              type: item.type,
+              customColor: item.customColor,
+              borderColor: item.borderColor ?? null,
+              borderWidth: item.borderWidth ?? null,
+              textAlign: item.textAlign ?? 'left',
+              fontScale: item.fontScale ?? null,
+            })),
+          })),
+        };
+
+        const res = await apiFetch('/api/board', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        if (!res.ok) {
+          throw new Error(
+            await readErrorMessage(
+              res,
+              direction === 'undo' ? 'เลิกทำไม่สำเร็จ' : 'ทำซ้ำไม่สำเร็จ'
+            )
+          );
+        }
+        const data = (await res.json()) as BoardResponse;
+        setBoard(data.board);
+        setProjects(data.projects);
+        pushToast(
+          'success',
+          direction === 'undo' ? 'เลิกทำแล้ว (Undo)' : 'ทำซ้ำแล้ว (Redo)'
+        );
+      } catch (err) {
+        setBoard(prevBoard);
+        setProjects(prevProjects);
+        pushToast(
+          'error',
+          err instanceof Error
+            ? err.message
+            : direction === 'undo'
+              ? 'เลิกทำไม่สำเร็จ'
+              : 'ทำซ้ำไม่สำเร็จ'
+        );
+      } finally {
+        undoRedoBusyRef.current = false;
+        setUndoRedoBusy(false);
+      }
+    },
     [apiFetch, pushToast]
   );
+
+  const handleUndo = useCallback(() => {
+    if (undoRedoBusyRef.current) return;
+    const currentBoard = boardRef.current;
+    if (!currentBoard || undoStackRef.current.length === 0) return;
+    const target = undoStackRef.current[undoStackRef.current.length - 1];
+    undoStackRef.current = undoStackRef.current.slice(0, -1);
+    redoStackRef.current = [
+      ...redoStackRef.current.slice(-39),
+      cloneSnapshot(currentBoard, projectsRef.current),
+    ];
+    syncHistoryFlags();
+    void restoreBoardSnapshot(target, 'undo');
+  }, [restoreBoardSnapshot, syncHistoryFlags]);
+
+  const handleRedo = useCallback(() => {
+    if (undoRedoBusyRef.current) return;
+    const currentBoard = boardRef.current;
+    if (!currentBoard || redoStackRef.current.length === 0) return;
+    const target = redoStackRef.current[redoStackRef.current.length - 1];
+    redoStackRef.current = redoStackRef.current.slice(0, -1);
+    undoStackRef.current = [
+      ...undoStackRef.current.slice(-39),
+      cloneSnapshot(currentBoard, projectsRef.current),
+    ];
+    syncHistoryFlags();
+    void restoreBoardSnapshot(target, 'redo');
+  }, [restoreBoardSnapshot, syncHistoryFlags]);
+
+  // Global keyboard shortcuts: Ctrl+Z (Undo), Ctrl+Y / Ctrl+Shift+Z (Redo)
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (viewRef.current !== 'board') return;
+      if (itemModalOpen || projectModalOpen || createBoardModalOpen || confirmDialog) {
+        return;
+      }
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      const mod = e.ctrlKey || e.metaKey;
+      if (!mod || e.altKey) return;
+      const key = e.key.toLowerCase();
+      if (key === 'z' && !e.shiftKey) {
+        e.preventDefault();
+        handleUndo();
+      } else if (key === 'y' || (key === 'z' && e.shiftKey)) {
+        e.preventDefault();
+        handleRedo();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [
+    confirmDialog,
+    createBoardModalOpen,
+    handleRedo,
+    handleUndo,
+    itemModalOpen,
+    projectModalOpen,
+  ]);
 
   // Import Excel
   const handleImportExcel = useCallback(
@@ -1897,6 +2120,11 @@ export default function TimelineDashboardPage() {
         copiedItem={copiedItem}
         syncMode={syncMode}
         onlineUsers={onlineUsers}
+        canUndo={canUndo}
+        canRedo={canRedo}
+        undoRedoBusy={undoRedoBusy}
+        onUndo={handleUndo}
+        onRedo={handleRedo}
         onChangeViewMode={setViewMode}
         onChangeBoardWidthMode={setBoardWidthMode}
         onChangeColumnWidthMode={setColumnWidthMode}

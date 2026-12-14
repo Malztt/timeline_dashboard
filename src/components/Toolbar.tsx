@@ -12,11 +12,13 @@ import {
   Loader2,
   Plus,
   Printer,
+  Redo2,
   RotateCcw,
   Scissors,
   Search,
   SlidersHorizontal,
   Type,
+  Undo2,
   Upload,
   X,
 } from 'lucide-react';
@@ -76,6 +78,11 @@ interface ToolbarProps {
   copiedItem: TimelineItem | null;
   syncMode?: SyncConnectionMode;
   onlineUsers?: PresenceUser[];
+  canUndo?: boolean;
+  canRedo?: boolean;
+  undoRedoBusy?: boolean;
+  onUndo?: () => void;
+  onRedo?: () => void;
   onChangeViewMode: (mode: ViewMode) => void;
   onChangeBoardWidthMode: (mode: BoardWidthMode) => void;
   onChangeColumnWidthMode: (mode: ColumnWidthMode) => void;
@@ -119,6 +126,11 @@ export function Toolbar({
   copiedItem,
   syncMode = 'polling',
   onlineUsers = [],
+  canUndo = false,
+  canRedo = false,
+  undoRedoBusy = false,
+  onUndo,
+  onRedo,
   onChangeViewMode,
   onChangeBoardWidthMode,
   onChangeColumnWidthMode,
@@ -324,6 +336,32 @@ export function Toolbar({
           ref={menusContainerRef}
           className="flex flex-wrap items-center gap-2"
         >
+          {/* 0. Undo / Redo */}
+          {(onUndo || onRedo) && (
+            <div className="inline-flex items-center rounded-lg border border-slate-300 bg-white overflow-hidden">
+              <button
+                type="button"
+                disabled={!canUndo || undoRedoBusy}
+                onClick={onUndo}
+                title="เลิกทำ (Ctrl+Z)"
+                aria-label="เลิกทำ (Ctrl+Z)"
+                className="inline-flex items-center justify-center px-2.5 py-2 text-slate-700 hover:bg-slate-100 disabled:opacity-35 disabled:hover:bg-transparent transition-colors border-r border-slate-200"
+              >
+                <Undo2 className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                disabled={!canRedo || undoRedoBusy}
+                onClick={onRedo}
+                title="ทำซ้ำ (Ctrl+Y)"
+                aria-label="ทำซ้ำ (Ctrl+Y)"
+                className="inline-flex items-center justify-center px-2.5 py-2 text-slate-700 hover:bg-slate-100 disabled:opacity-35 disabled:hover:bg-transparent transition-colors"
+              >
+                <Redo2 className="w-4 h-4" />
+              </button>
+            </div>
+          )}
+
           {/* 1. Add Project (Primary Edit Action) */}
           <button
             type="button"

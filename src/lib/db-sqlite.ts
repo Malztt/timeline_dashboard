@@ -27,6 +27,8 @@ import {
   autoSyncItemType,
   dedupePageBreaks,
   formatMonthRange,
+  normalizeItemBorderColor,
+  normalizeItemBorderWidth,
   normalizeItemFontScale,
   normalizeItemType,
   normalizeTextAlign,
@@ -100,6 +102,8 @@ interface TimelineItemRow {
   title: string;
   type: string;
   custom_color: string | null;
+  border_color?: string | null;
+  border_width?: number | null;
   text_align: string | null;
   font_scale?: number | null;
   created_at: string;
@@ -109,8 +113,11 @@ interface TimelineItemRow {
 const DATA_DIR = path.join(process.cwd(), 'data');
 const DB_PATH = path.join(DATA_DIR, 'timeline.db');
 
+const SCHEMA_VERSION = 2;
+
 const globalForDb = globalThis as unknown as {
   __timelineDb?: Database.Database;
+  __timelineSchemaVersion?: number;
 };
 
 function resolveBoardId(boardId?: string): string {
@@ -263,6 +270,8 @@ function mapItemRow(row: TimelineItemRow): TimelineItem {
     title: row.title,
     type: normalizeItemType(row.type),
     customColor: row.custom_color,
+    borderColor: normalizeItemBorderColor(row.border_color),
+    borderWidth: normalizeItemBorderWidth(row.border_width),
     textAlign: normalizeTextAlign(row.text_align),
     fontScale: normalizeItemFontScale(row.font_scale),
   };
@@ -315,6 +324,8 @@ function initSchema(db: Database.Database): void {
       title TEXT NOT NULL DEFAULT '',
       type TEXT NOT NULL CHECK (type IN ('normal', 'range', 'meeting')),
       custom_color TEXT,
+      border_color TEXT,
+      border_width INTEGER,
       text_align TEXT NOT NULL DEFAULT 'left' CHECK (text_align IN ('left', 'center', 'right')),
       font_scale INTEGER,
       created_at TEXT NOT NULL,
@@ -383,6 +394,12 @@ function initSchema(db: Database.Database): void {
   }
   if (!itemColumns.some((col) => col.name === 'font_scale')) {
     db.exec(`ALTER TABLE timeline_items ADD COLUMN font_scale INTEGER`);
+  }
+  if (!itemColumns.some((col) => col.name === 'border_color')) {
+    db.exec(`ALTER TABLE timeline_items ADD COLUMN border_color TEXT`);
+  }
+  if (!itemColumns.some((col) => col.name === 'border_width')) {
+    db.exec(`ALTER TABLE timeline_items ADD COLUMN border_width INTEGER`);
   }
 
   // Safe auto-migration: migrate legacy singleton board_settings table into boards
@@ -556,8 +573,8 @@ function insertFullBoardInTx(
 
   const insertItem = db.prepare(
     `INSERT INTO timeline_items
-       (id, project_id, start_month, end_month, sort_order, date_label, title, type, custom_color, text_align, font_scale, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+       (id, project_id, start_month, end_month, sort_order, date_label, title, type, custom_color, border_color, border_width, text_align, font_scale, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
   );
 
   data.projects.forEach((proj, projectIdx) => {
@@ -587,6 +604,8 @@ function insertFullBoardInTx(
         item.title ?? '',
         normalizeItemType(item.type),
         item.customColor ?? null,
+        normalizeItemBorderColor(item.borderColor),
+        normalizeItemBorderWidth(item.borderWidth),
         normalizeTextAlign(item.textAlign),
         normalizeItemFontScale(item.fontScale),
         now,
@@ -621,7 +640,12 @@ export function getDb(): Database.Database {
     initSchema(db);
     ensureSeeded(db);
     globalForDb.__timelineDb = db;
+    globalForDb.__timelineSchemaVersion = SCHEMA_VERSION;
   } else {
+    if (globalForDb.__timelineSchemaVersion !== SCHEMA_VERSION) {
+      initSchema(globalForDb.__timelineDb);
+      globalForDb.__timelineSchemaVersion = SCHEMA_VERSION;
+    }
     ensureSeeded(globalForDb.__timelineDb);
   }
   return globalForDb.__timelineDb;
@@ -709,8 +733,8 @@ export function createBoard(input: CreateBoardInput): BoardSummary {
       );
       const insertItem = db.prepare(
         `INSERT INTO timeline_items
-           (id, project_id, start_month, end_month, sort_order, date_label, title, type, custom_color, text_align, font_scale, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+           (id, project_id, start_month, end_month, sort_order, date_label, title, type, custom_color, border_color, border_width, text_align, font_scale, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       );
 
       for (const proj of sourceProjects) {
@@ -755,6 +779,8 @@ export function createBoard(input: CreateBoardInput): BoardSummary {
             item.title,
             syncedType,
             item.custom_color,
+            normalizeItemBorderColor(item.border_color),
+            normalizeItemBorderWidth(item.border_width),
             normalizeTextAlign(item.text_align),
             normalizeItemFontScale(item.font_scale),
             now,
@@ -1210,8 +1236,8 @@ export function createItem(input: CreateItemInput): TimelineItem {
 
     db.prepare(
       `INSERT INTO timeline_items
-         (id, project_id, start_month, end_month, sort_order, date_label, title, type, custom_color, text_align, font_scale, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+         (id, project_id, start_month, end_month, sort_order, date_label, title, type, custom_color, border_color, border_width, text_align, font_scale, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     ).run(
       id,
       input.projectId,
@@ -1222,6 +1248,8 @@ export function createItem(input: CreateItemInput): TimelineItem {
       input.title,
       normalizeItemType(input.type),
       input.customColor,
+      normalizeItemBorderColor(input.borderColor),
+      normalizeItemBorderWidth(input.borderWidth),
       normalizeTextAlign(input.textAlign),
       normalizeItemFontScale(input.fontScale),
       now,
@@ -1300,6 +1328,14 @@ export function updateItem(id: string, patch: UpdateItemInput): TimelineItem {
 
   const customColor =
     patch.customColor !== undefined ? patch.customColor : existing.custom_color;
+  const borderColor =
+    patch.borderColor !== undefined
+      ? normalizeItemBorderColor(patch.borderColor)
+      : normalizeItemBorderColor(existing.border_color);
+  const borderWidth =
+    patch.borderWidth !== undefined
+      ? normalizeItemBorderWidth(patch.borderWidth)
+      : normalizeItemBorderWidth(existing.border_width);
   const textAlign =
     patch.textAlign !== undefined
       ? normalizeTextAlign(patch.textAlign)
@@ -1313,7 +1349,7 @@ export function updateItem(id: string, patch: UpdateItemInput): TimelineItem {
   db.prepare(
     `UPDATE timeline_items
      SET project_id = ?, start_month = ?, end_month = ?, sort_order = ?,
-         date_label = ?, title = ?, type = ?, custom_color = ?, text_align = ?, font_scale = ?, updated_at = ?
+         date_label = ?, title = ?, type = ?, custom_color = ?, border_color = ?, border_width = ?, text_align = ?, font_scale = ?, updated_at = ?
      WHERE id = ?`
   ).run(
     projectId,
@@ -1324,6 +1360,8 @@ export function updateItem(id: string, patch: UpdateItemInput): TimelineItem {
     title,
     type,
     customColor,
+    borderColor,
+    borderWidth,
     textAlign,
     fontScale,
     now,
