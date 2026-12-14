@@ -1,11 +1,13 @@
 'use client';
 
-import React, { useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
+  ChevronDown,
   Download,
   Edit3,
   FileDown,
   FileSpreadsheet,
+  FileText,
   Filter,
   Loader2,
   Plus,
@@ -13,6 +15,7 @@ import {
   RotateCcw,
   Scissors,
   Search,
+  SlidersHorizontal,
   Type,
   Upload,
   X,
@@ -39,6 +42,8 @@ import type {
 } from './ui-utils';
 
 export type ViewMode = 'edit' | 'preview';
+
+type OpenPopover = null | 'view' | 'page' | 'data';
 
 const FONT_SCALE_OPTIONS = Array.from(
   {
@@ -134,8 +139,12 @@ export function Toolbar({
   onRequestReset,
 }: ToolbarProps) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const menusContainerRef = useRef<HTMLDivElement | null>(null);
+  const [openPopover, setOpenPopover] = useState<OpenPopover>(null);
+
   const scalePercent = Math.round(fitScale * 100);
   const paperLabel = paperSize.toUpperCase();
+  const layoutShortLabel = printLayoutMode === 'fit1' ? '1 แผ่น' : 'แยกหน้า';
   const normalizedFontId = normalizeBoardFontId(fontFamily);
   const normalizedFontScale = normalizeBoardFontScale(fontScale);
   const normalizedProjectFontScale = normalizeBoardFontScale(projectFontScale);
@@ -150,12 +159,38 @@ export function Toolbar({
   const hasActiveFilter =
     searchQuery.trim().length > 0 || projectFilter !== 'all';
 
+  useEffect(() => {
+    if (!openPopover) return;
+    const onPointerDown = (e: MouseEvent) => {
+      if (
+        menusContainerRef.current &&
+        !menusContainerRef.current.contains(e.target as Node)
+      ) {
+        setOpenPopover(null);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setOpenPopover(null);
+      }
+    };
+    document.addEventListener('mousedown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [openPopover]);
+
+  const togglePopover = (target: Exclude<OpenPopover, null>) => {
+    setOpenPopover((prev) => (prev === target ? null : target));
+  };
+
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
       onImportExcel(file);
     }
-    // Reset so selecting the same file again still triggers onChange
     e.target.value = '';
   };
 
@@ -164,9 +199,18 @@ export function Toolbar({
       data-timeline-toolbar="true"
       className="no-print print:hidden ui-chrome-font sticky left-0 z-30 max-w-[100vw] shrink-0 bg-white/95 backdrop-blur border-b border-slate-200 shadow-xs"
     >
-      {/* Row 1: Primary Actions */}
-      <div className="max-w-[2200px] mx-auto px-4 sm:px-5 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
-        {/* Left: Mode Switch + A3 Scale Badge */}
+      {/* Hidden Excel File Input */}
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept=".xlsx"
+        onChange={handleFileChange}
+        className="hidden"
+      />
+
+      {/* Row 1: Clean Primary Action Bar */}
+      <div className="max-w-[2200px] mx-auto px-4 sm:px-5 py-2.5 flex flex-wrap items-center justify-between gap-3">
+        {/* Left: Mode Switch + Sync Status */}
         <div className="flex flex-wrap items-center gap-2.5">
           <div className="inline-flex rounded-lg bg-slate-100 p-1 border border-slate-200">
             <button
@@ -179,7 +223,7 @@ export function Toolbar({
               }`}
             >
               <Edit3 className="w-4 h-4" />
-              โหมดแก้ไข (เต็มจอ)
+              แก้ไขตาราง
             </button>
             <button
               type="button"
@@ -190,122 +234,8 @@ export function Toolbar({
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
-              <FileSpreadsheet className="w-4 h-4" />
-              พรีวิว {paperLabel} (PDF)
-            </button>
-          </div>
-
-          {/* Paper Size Selector: A3 Landscape | A4 Landscape */}
-          <div className="inline-flex rounded-lg bg-slate-100 p-1 border border-slate-200">
-            <button
-              type="button"
-              onClick={() => onChangePaperSize('a3')}
-              className={`px-3 py-1.5 rounded-md text-sm font-semibold transition-all ${
-                paperSize === 'a3'
-                  ? 'bg-white text-slate-900 shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-              title="กระดาษ A3 แนวนอน (420 × 297 มม.)"
-            >
-              A3 แนวนอน
-            </button>
-            <button
-              type="button"
-              onClick={() => onChangePaperSize('a4')}
-              className={`px-3 py-1.5 rounded-md text-sm font-semibold transition-all ${
-                paperSize === 'a4'
-                  ? 'bg-white text-slate-900 shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-              title="กระดาษ A4 แนวนอน (297 × 210 มม.)"
-            >
-              A4 แนวนอน
-            </button>
-          </div>
-
-          {/* Print Layout Mode Selector: Fit-on-1-Page | Multi-Page */}
-          <div className="inline-flex rounded-lg bg-slate-100 p-1 border border-slate-200">
-            <button
-              type="button"
-              onClick={() => onChangePrintLayoutMode('fit1')}
-              className={`px-3 py-1.5 rounded-md text-sm font-semibold transition-all ${
-                printLayoutMode === 'fit1'
-                  ? 'bg-emerald-600 text-white shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-              title="ย่อพอดี 1 แผ่นกระดาษเต็มความกว้าง (ไม่ตัดขึ้นแผ่นที่ 2)"
-            >
-              พอดี 1 ใบ
-            </button>
-            <button
-              type="button"
-              onClick={() => onChangePrintLayoutMode('multipage')}
-              className={`px-3 py-1.5 rounded-md text-sm font-semibold transition-all ${
-                printLayoutMode === 'multipage'
-                  ? 'bg-white text-slate-900 shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-              title="แยกหลายแผ่นขนาด 100% พร้อมเลื่อนจุดแบ่งหน้าได้เอง"
-            >
-              แยกหน้า
-            </button>
-          </div>
-
-          {/* Board Width Mode Toggle (Edit Mode only): Wide Horizontal Scroll vs Fit Screen */}
-          {viewMode === 'edit' && (
-            <div className="inline-flex rounded-lg bg-slate-100 p-1 border border-slate-200">
-              <button
-                type="button"
-                onClick={() => onChangeBoardWidthMode('scroll')}
-                className={`px-3 py-1.5 rounded-md text-sm font-semibold transition-all ${
-                  boardWidthMode === 'scroll'
-                    ? 'bg-white text-sky-800 shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-                title="ขยายตารางกว้างและตัวอักษรใหญ่ขึ้น เลื่อนซ้าย-ขวาดูแต่ละเดือนได้ (ตรึงชื่อโครงการและหัวเดือนไว้)"
-              >
-                ขยายกว้าง (เลื่อนซ้าย-ขวา)
-              </button>
-              <button
-                type="button"
-                onClick={() => onChangeBoardWidthMode('fit')}
-                className={`px-3 py-1.5 rounded-md text-sm font-semibold transition-all ${
-                  boardWidthMode === 'fit'
-                    ? 'bg-white text-slate-900 shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-                title="ย่อให้เห็นครบทุกเดือนในหน้าจอเดียว"
-              >
-                พอดีจอ
-              </button>
-            </div>
-          )}
-
-          {/* Column Width Mode Toggle: Auto-Fit by Content vs Equal */}
-          <div className="inline-flex rounded-lg bg-slate-100 p-1 border border-slate-200">
-            <button
-              type="button"
-              onClick={() => onChangeColumnWidthMode('auto')}
-              className={`px-3 py-1.5 rounded-md text-sm font-semibold transition-all ${
-                columnWidthMode === 'auto'
-                  ? 'bg-white text-sky-800 shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-              title="ปรับความกว้างแต่ละเดือนอัตโนมัติตามข้อความที่ยาวที่สุดในเดือนนั้น"
-            >
-              คอลัมน์ตามข้อความ
-            </button>
-            <button
-              type="button"
-              onClick={() => onChangeColumnWidthMode('equal')}
-              className={`px-3 py-1.5 rounded-md text-sm font-semibold transition-all ${
-                columnWidthMode === 'equal'
-                  ? 'bg-white text-slate-900 shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-              title="แบ่งความกว้างทั้ง 12 เดือนเท่ากัน"
-            >
-              คอลัมน์เท่ากัน
+              <FileText className="w-4 h-4" />
+              พรีวิวพิมพ์
             </button>
           </div>
 
@@ -322,7 +252,7 @@ export function Toolbar({
                 }`}
               >
                 {printLayoutMode === 'fit1'
-                  ? `${paperLabel} พอดี 1 ใบ · สเกล ${scalePercent}%`
+                  ? `${paperLabel} พอดี 1 แผ่น · สเกล ${scalePercent}%`
                   : `${paperLabel} แยกหน้า · ${pageCount} แผ่น${hasManualPageBreaks ? ' (กำหนดเอง)' : ''}`}
               </span>
 
@@ -339,22 +269,20 @@ export function Toolbar({
               )}
             </div>
           )}
-        </div>
 
-        {/* Right: Sync Badge + Primary Print + Project + Excel + Reset */}
-        <div className="flex flex-wrap items-center gap-2">
+          {/* Sync Status Pill */}
           {syncMode === 'pusher' ? (
             <span
-              className="inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-sm font-semibold text-emerald-800"
+              className="inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-800"
               title={
                 onlineUsers.length > 0
                   ? `ซิงก์แบบเรียลไทม์ (Live) · ออนไลน์ ${onlineUsers.length} คน: ${onlineUsers.map((u) => u.name).join(', ')}`
                   : 'ซิงก์แบบเรียลไทม์ (Live)'
               }
             >
-              <span className="relative flex h-2.5 w-2.5">
+              <span className="relative flex h-2 w-2">
                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
-                <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500" />
+                <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
               </span>
               <span>
                 Live{onlineUsers.length > 0 ? ` · ${onlineUsers.length} คน` : ''}
@@ -364,7 +292,7 @@ export function Toolbar({
                   {onlineUsers.slice(0, 4).map((u) => (
                     <span
                       key={u.id}
-                      className="inline-block h-3 w-3 rounded-full ring-1 ring-white"
+                      className="inline-block h-2.5 w-2.5 rounded-full ring-1 ring-white"
                       style={{ backgroundColor: u.color }}
                       title={u.name}
                     />
@@ -374,22 +302,29 @@ export function Toolbar({
             </span>
           ) : syncMode === 'connecting' ? (
             <span
-              className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 text-sm font-semibold text-slate-600"
+              className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-600"
               title="กำลังเชื่อมต่อระบบซิงก์เรียลไทม์..."
             >
-              <span className="inline-block h-2.5 w-2.5 rounded-full bg-amber-400 animate-pulse" />
+              <span className="inline-block h-2 w-2 rounded-full bg-amber-400 animate-pulse" />
               กำลังเชื่อมต่อ...
             </span>
           ) : (
             <span
-              className="inline-flex items-center gap-2 rounded-full border border-sky-200 bg-sky-50 px-3 py-1.5 text-sm font-semibold text-sky-800"
-              title="ซิงก์อัตโนมัติทุก 2.5 วินาที (ตั้งค่า Pusher Key ใน Vercel เพื่อเปิดโหมด Live Drag แบบทันที)"
+              className="inline-flex items-center gap-2 rounded-full border border-sky-200 bg-sky-50 px-3 py-1.5 text-xs font-semibold text-sky-800"
+              title="ซิงก์ข้อมูลอัตโนมัติทุก 2.5 วินาที"
             >
-              <span className="inline-block h-2.5 w-2.5 rounded-full bg-sky-500" />
+              <span className="inline-block h-2 w-2 rounded-full bg-sky-500" />
               Auto-sync
             </span>
           )}
+        </div>
 
+        {/* Right: Clear Grouped Menus + Primary Export/Print Actions */}
+        <div
+          ref={menusContainerRef}
+          className="flex flex-wrap items-center gap-2"
+        >
+          {/* 1. Add Project (Primary Edit Action) */}
           <button
             type="button"
             onClick={onAddProject}
@@ -399,44 +334,436 @@ export function Toolbar({
             เพิ่มโครงการ
           </button>
 
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept=".xlsx"
-            onChange={handleFileChange}
-            className="hidden"
-          />
-          <button
-            type="button"
-            disabled={importing}
-            onClick={() => fileInputRef.current?.click()}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 disabled:opacity-60 px-3.5 py-2 text-sm font-semibold text-slate-700 transition-colors"
-            title="นำเข้าข้อมูลจากไฟล์ Excel (.xlsx)"
-          >
-            <Upload className="w-4 h-4" />
-            {importing ? 'กำลังนำเข้า...' : 'นำเข้า Excel (.xlsx)'}
-          </button>
+          {/* 2. View & Font Settings Popover */}
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => togglePopover('view')}
+              aria-expanded={openPopover === 'view'}
+              className={`inline-flex items-center gap-1.5 rounded-lg border px-3.5 py-2 text-sm font-semibold transition-colors ${
+                openPopover === 'view'
+                  ? 'border-sky-400 bg-sky-50 text-sky-900'
+                  : 'border-slate-300 bg-white hover:bg-slate-50 text-slate-700'
+              }`}
+            >
+              <SlidersHorizontal className="w-4 h-4" />
+              มุมมอง &amp; ฟอนต์
+              <ChevronDown
+                className={`w-4 h-4 text-slate-400 transition-transform ${
+                  openPopover === 'view' ? 'rotate-180' : ''
+                }`}
+              />
+            </button>
 
-          <a
-            href={`/api/export-excel?paper=${paperSize}&boardId=${encodeURIComponent(activeBoardId)}`}
-            download={`Timeline-Dashboard-${paperLabel}.xlsx`}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 px-3.5 py-2 text-sm font-semibold text-emerald-800 transition-colors"
-            title={`ดาวน์โหลดไฟล์ Excel ตั้งค่าหน้ากระดาษ ${paperLabel} แนวนอน`}
-          >
-            <Download className="w-4 h-4" />
-            ส่งออก Excel ({paperLabel})
-          </a>
+            {openPopover === 'view' && (
+              <div className="absolute right-0 top-full mt-2 z-50 w-80 sm:w-96 rounded-xl border border-slate-200 bg-white shadow-xl p-4 space-y-4">
+                {viewMode === 'edit' && (
+                  <div>
+                    <div className="text-xs font-bold text-slate-500 uppercase tracking-wide mb-1.5">
+                      มุมมองตาราง
+                    </div>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => onChangeBoardWidthMode('scroll')}
+                        className={`rounded-lg border p-2.5 text-left transition-all ${
+                          boardWidthMode === 'scroll'
+                            ? 'border-sky-500 bg-sky-50 text-sky-900 ring-1 ring-sky-500/30'
+                            : 'border-slate-200 bg-white hover:bg-slate-50 text-slate-700'
+                        }`}
+                      >
+                        <div className="text-sm font-semibold">ขยายกว้าง</div>
+                        <div className="text-xs text-slate-500 mt-0.5">
+                          เลื่อนซ้าย-ขวาอ่านง่าย
+                        </div>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onChangeBoardWidthMode('fit')}
+                        className={`rounded-lg border p-2.5 text-left transition-all ${
+                          boardWidthMode === 'fit'
+                            ? 'border-sky-500 bg-sky-50 text-sky-900 ring-1 ring-sky-500/30'
+                            : 'border-slate-200 bg-white hover:bg-slate-50 text-slate-700'
+                        }`}
+                      >
+                        <div className="text-sm font-semibold">พอดีหน้าจอ</div>
+                        <div className="text-xs text-slate-500 mt-0.5">
+                          เห็นครบ 12 เดือนในจอเดียว
+                        </div>
+                      </button>
+                    </div>
+                  </div>
+                )}
 
-          <button
-            type="button"
-            onClick={onRequestReset}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white hover:bg-rose-50 hover:text-rose-700 hover:border-rose-200 px-3.5 py-2 text-sm font-semibold text-slate-600 transition-colors"
-            title="รีเซ็ตข้อมูลกลับเป็นข้อมูลตั้งต้นปีงบประมาณ 70"
-          >
-            <RotateCcw className="w-4 h-4" />
-            รีเซ็ตข้อมูลปี 70
-          </button>
+                <div>
+                  <div className="text-xs font-bold text-slate-500 uppercase tracking-wide mb-1.5">
+                    ความกว้างคอลัมน์เดือน
+                  </div>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => onChangeColumnWidthMode('auto')}
+                      className={`rounded-lg border p-2.5 text-left transition-all ${
+                        columnWidthMode === 'auto'
+                          ? 'border-sky-500 bg-sky-50 text-sky-900 ring-1 ring-sky-500/30'
+                          : 'border-slate-200 bg-white hover:bg-slate-50 text-slate-700'
+                      }`}
+                    >
+                      <div className="text-sm font-semibold">ปรับตามเนื้อหา</div>
+                      <div className="text-xs text-slate-500 mt-0.5">
+                        เดือนที่ข้อความยาวจะกว้างกว่า
+                      </div>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onChangeColumnWidthMode('equal')}
+                      className={`rounded-lg border p-2.5 text-left transition-all ${
+                        columnWidthMode === 'equal'
+                          ? 'border-sky-500 bg-sky-50 text-sky-900 ring-1 ring-sky-500/30'
+                          : 'border-slate-200 bg-white hover:bg-slate-50 text-slate-700'
+                      }`}
+                    >
+                      <div className="text-sm font-semibold">กว้างเท่ากัน</div>
+                      <div className="text-xs text-slate-500 mt-0.5">
+                        แบ่ง 12 เดือนเท่ากันทุกช่อง
+                      </div>
+                    </button>
+                  </div>
+                </div>
 
+                <div className="border-t border-slate-100 pt-3.5 space-y-3">
+                  <div className="text-xs font-bold text-slate-500 uppercase tracking-wide">
+                    แบบและขนาดตัวอักษรในตาราง
+                  </div>
+
+                  {/* Font Family */}
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-sm font-medium text-slate-700 inline-flex items-center gap-1.5">
+                      <Type className="w-4 h-4 text-slate-400" />
+                      แบบฟอนต์
+                    </span>
+                    <select
+                      value={normalizedFontId}
+                      onChange={(e) =>
+                        onChangeFontFamily(e.target.value as BoardFontId)
+                      }
+                      aria-label="เลือกแบบฟอนต์"
+                      className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm font-medium text-slate-800 focus:border-sky-500 focus:outline-none cursor-pointer"
+                    >
+                      {BOARD_FONT_OPTIONS.map((opt) => (
+                        <option key={opt.id} value={opt.id}>
+                          {opt.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  {/* Timeline Column Font Scale */}
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <div className="text-sm font-medium text-slate-700">
+                        ชื่อโครงการ
+                      </div>
+                      <div className="text-xs text-slate-400">
+                        คอลัมน์ Timeline ด้านซ้าย
+                      </div>
+                    </div>
+                    <div className="inline-flex items-center rounded-lg border border-slate-300 bg-white overflow-hidden">
+                      <button
+                        type="button"
+                        disabled={normalizedProjectFontScale <= MIN_BOARD_FONT_SCALE}
+                        onClick={() =>
+                          onChangeProjectFontScale(
+                            Math.max(
+                              MIN_BOARD_FONT_SCALE,
+                              normalizedProjectFontScale - BOARD_FONT_SCALE_STEP
+                            )
+                          )
+                        }
+                        aria-label="ลดขนาดฟอนต์ช่อง Timeline"
+                        className="px-2.5 py-1.5 text-sm font-bold text-slate-700 hover:bg-slate-100 disabled:opacity-40 border-r border-slate-200"
+                      >
+                        A-
+                      </button>
+                      <select
+                        value={normalizedProjectFontScale}
+                        onChange={(e) =>
+                          onChangeProjectFontScale(Number(e.target.value))
+                        }
+                        aria-label="ขนาดฟอนต์ช่อง Timeline"
+                        className="bg-transparent px-2 py-1.5 text-sm font-semibold text-slate-800 focus:outline-none cursor-pointer text-center"
+                      >
+                        {projectScaleSelectOptions.map((pct) => (
+                          <option key={pct} value={pct}>
+                            {pct}%
+                          </option>
+                        ))}
+                      </select>
+                      <button
+                        type="button"
+                        disabled={normalizedProjectFontScale >= MAX_BOARD_FONT_SCALE}
+                        onClick={() =>
+                          onChangeProjectFontScale(
+                            Math.min(
+                              MAX_BOARD_FONT_SCALE,
+                              normalizedProjectFontScale + BOARD_FONT_SCALE_STEP
+                            )
+                          )
+                        }
+                        aria-label="เพิ่มขนาดฟอนต์ช่อง Timeline"
+                        className="px-2.5 py-1.5 text-sm font-bold text-slate-700 hover:bg-slate-100 disabled:opacity-40 border-l border-slate-200"
+                      >
+                        A+
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Event Cells Font Scale */}
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <div className="text-sm font-medium text-slate-700">
+                        ข้อความกิจกรรม
+                      </div>
+                      <div className="text-xs text-slate-400">
+                        การ์ดในเดือน หัวเดือน และหมายเหตุ
+                      </div>
+                    </div>
+                    <div className="inline-flex items-center rounded-lg border border-slate-300 bg-white overflow-hidden">
+                      <button
+                        type="button"
+                        disabled={normalizedFontScale <= MIN_BOARD_FONT_SCALE}
+                        onClick={() =>
+                          onChangeFontScale(
+                            Math.max(
+                              MIN_BOARD_FONT_SCALE,
+                              normalizedFontScale - BOARD_FONT_SCALE_STEP
+                            )
+                          )
+                        }
+                        aria-label="ลดขนาดฟอนต์ช่องกิจกรรม"
+                        className="px-2.5 py-1.5 text-sm font-bold text-slate-700 hover:bg-slate-100 disabled:opacity-40 border-r border-slate-200"
+                      >
+                        A-
+                      </button>
+                      <select
+                        value={normalizedFontScale}
+                        onChange={(e) => onChangeFontScale(Number(e.target.value))}
+                        aria-label="ขนาดฟอนต์ช่องกิจกรรม"
+                        className="bg-transparent px-2 py-1.5 text-sm font-semibold text-slate-800 focus:outline-none cursor-pointer text-center"
+                      >
+                        {scaleSelectOptions.map((pct) => (
+                          <option key={pct} value={pct}>
+                            {pct}%
+                          </option>
+                        ))}
+                      </select>
+                      <button
+                        type="button"
+                        disabled={normalizedFontScale >= MAX_BOARD_FONT_SCALE}
+                        onClick={() =>
+                          onChangeFontScale(
+                            Math.min(
+                              MAX_BOARD_FONT_SCALE,
+                              normalizedFontScale + BOARD_FONT_SCALE_STEP
+                            )
+                          )
+                        }
+                        aria-label="เพิ่มขนาดฟอนต์ช่องกิจกรรม"
+                        className="px-2.5 py-1.5 text-sm font-bold text-slate-700 hover:bg-slate-100 disabled:opacity-40 border-l border-slate-200"
+                      >
+                        A+
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* 3. Page Setup Popover */}
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => togglePopover('page')}
+              aria-expanded={openPopover === 'page'}
+              className={`inline-flex items-center gap-1.5 rounded-lg border px-3.5 py-2 text-sm font-semibold transition-colors ${
+                openPopover === 'page'
+                  ? 'border-emerald-400 bg-emerald-50 text-emerald-900'
+                  : 'border-slate-300 bg-white hover:bg-slate-50 text-slate-700'
+              }`}
+              title="ตั้งค่าขนาดกระดาษและการจัดหน้าสำหรับพิมพ์และ PDF"
+            >
+              <FileText className="w-4 h-4 text-slate-500" />
+              กระดาษ: {paperLabel} · {layoutShortLabel}
+              <ChevronDown
+                className={`w-4 h-4 text-slate-400 transition-transform ${
+                  openPopover === 'page' ? 'rotate-180' : ''
+                }`}
+              />
+            </button>
+
+            {openPopover === 'page' && (
+              <div className="absolute right-0 top-full mt-2 z-50 w-80 rounded-xl border border-slate-200 bg-white shadow-xl p-4 space-y-4">
+                <div>
+                  <div className="text-xs font-bold text-slate-500 uppercase tracking-wide mb-1.5">
+                    ขนาดกระดาษ (แนวนอน)
+                  </div>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => onChangePaperSize('a3')}
+                      className={`rounded-lg border p-2.5 text-left transition-all ${
+                        paperSize === 'a3'
+                          ? 'border-sky-500 bg-sky-50 text-sky-900 ring-1 ring-sky-500/30'
+                          : 'border-slate-200 bg-white hover:bg-slate-50 text-slate-700'
+                      }`}
+                    >
+                      <div className="text-sm font-semibold">A3 แนวนอน</div>
+                      <div className="text-xs text-slate-500 mt-0.5">
+                        420 × 297 มม.
+                      </div>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onChangePaperSize('a4')}
+                      className={`rounded-lg border p-2.5 text-left transition-all ${
+                        paperSize === 'a4'
+                          ? 'border-sky-500 bg-sky-50 text-sky-900 ring-1 ring-sky-500/30'
+                          : 'border-slate-200 bg-white hover:bg-slate-50 text-slate-700'
+                      }`}
+                    >
+                      <div className="text-sm font-semibold">A4 แนวนอน</div>
+                      <div className="text-xs text-slate-500 mt-0.5">
+                        297 × 210 มม.
+                      </div>
+                    </button>
+                  </div>
+                </div>
+
+                <div>
+                  <div className="text-xs font-bold text-slate-500 uppercase tracking-wide mb-1.5">
+                    การจัดหน้าพิมพ์ / PDF
+                  </div>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => onChangePrintLayoutMode('fit1')}
+                      className={`rounded-lg border p-2.5 text-left transition-all ${
+                        printLayoutMode === 'fit1'
+                          ? 'border-emerald-500 bg-emerald-50 text-emerald-900 ring-1 ring-emerald-500/30'
+                          : 'border-slate-200 bg-white hover:bg-slate-50 text-slate-700'
+                      }`}
+                    >
+                      <div className="text-sm font-semibold">พอดี 1 แผ่น</div>
+                      <div className="text-xs text-slate-500 mt-0.5">
+                        ย่อรวมทุกโครงการในหน้าเดียว
+                      </div>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onChangePrintLayoutMode('multipage')}
+                      className={`rounded-lg border p-2.5 text-left transition-all ${
+                        printLayoutMode === 'multipage'
+                          ? 'border-sky-500 bg-sky-50 text-sky-900 ring-1 ring-sky-500/30'
+                          : 'border-slate-200 bg-white hover:bg-slate-50 text-slate-700'
+                      }`}
+                    >
+                      <div className="text-sm font-semibold">แยกหลายแผ่น</div>
+                      <div className="text-xs text-slate-500 mt-0.5">
+                        พิมพ์ขนาด 100% แบ่งหน้าเองได้
+                      </div>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* 4. Excel & Data Popover */}
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => togglePopover('data')}
+              aria-expanded={openPopover === 'data'}
+              className={`inline-flex items-center gap-1.5 rounded-lg border px-3.5 py-2 text-sm font-semibold transition-colors ${
+                openPopover === 'data'
+                  ? 'border-emerald-400 bg-emerald-50 text-emerald-900'
+                  : 'border-slate-300 bg-white hover:bg-slate-50 text-slate-700'
+              }`}
+            >
+              <FileSpreadsheet className="w-4 h-4 text-emerald-600" />
+              Excel / ข้อมูล
+              <ChevronDown
+                className={`w-4 h-4 text-slate-400 transition-transform ${
+                  openPopover === 'data' ? 'rotate-180' : ''
+                }`}
+              />
+            </button>
+
+            {openPopover === 'data' && (
+              <div className="absolute right-0 top-full mt-2 z-50 w-72 rounded-xl border border-slate-200 bg-white shadow-xl py-1.5">
+                <a
+                  href={`/api/export-excel?paper=${paperSize}&boardId=${encodeURIComponent(activeBoardId)}`}
+                  download={`Timeline-Dashboard-${paperLabel}.xlsx`}
+                  onClick={() => setOpenPopover(null)}
+                  className="w-full flex items-start gap-3 px-4 py-2.5 text-left hover:bg-emerald-50 transition-colors"
+                >
+                  <Download className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                  <div>
+                    <div className="text-sm font-semibold text-slate-900">
+                      ส่งออก Excel ({paperLabel})
+                    </div>
+                    <div className="text-xs text-slate-500">
+                      ดาวน์โหลดตารางเป็นไฟล์ .xlsx
+                    </div>
+                  </div>
+                </a>
+
+                <button
+                  type="button"
+                  disabled={importing}
+                  onClick={() => {
+                    setOpenPopover(null);
+                    fileInputRef.current?.click();
+                  }}
+                  className="w-full flex items-start gap-3 px-4 py-2.5 text-left hover:bg-slate-50 disabled:opacity-60 transition-colors"
+                >
+                  <Upload className="w-4 h-4 text-sky-600 shrink-0 mt-0.5" />
+                  <div>
+                    <div className="text-sm font-semibold text-slate-900">
+                      {importing ? 'กำลังนำเข้า...' : 'นำเข้า Excel (.xlsx)'}
+                    </div>
+                    <div className="text-xs text-slate-500">
+                      อัปโหลดไฟล์ Excel มาแทนที่ข้อมูลเดิม
+                    </div>
+                  </div>
+                </button>
+
+                <div className="my-1.5 border-t border-slate-100" />
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOpenPopover(null);
+                    onRequestReset();
+                  }}
+                  className="w-full flex items-start gap-3 px-4 py-2.5 text-left hover:bg-rose-50 transition-colors"
+                >
+                  <RotateCcw className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                  <div>
+                    <div className="text-sm font-semibold text-rose-700">
+                      รีเซ็ตข้อมูลปี 70
+                    </div>
+                    <div className="text-xs text-rose-500">
+                      ล้างข้อมูลกลับเป็นค่าตั้งต้นปีงบประมาณ 70
+                    </div>
+                  </div>
+                </button>
+              </div>
+            )}
+          </div>
+
+          {/* 5. Direct Download PDF Button */}
           <button
             type="button"
             disabled={exportingPdf}
@@ -452,11 +779,12 @@ export function Toolbar({
             ) : (
               <>
                 <FileDown className="w-4 h-4" />
-                ดาวน์โหลด PDF ({paperLabel})
+                PDF ({paperLabel})
               </>
             )}
           </button>
 
+          {/* 6. Direct Print Button */}
           <button
             type="button"
             onClick={onPrint}
@@ -469,7 +797,7 @@ export function Toolbar({
         </div>
       </div>
 
-      {/* Row 2: Search & Filter Bar */}
+      {/* Row 2: Simple Search & Filter Bar */}
       <div className="border-t border-slate-100 bg-slate-50/80">
         <div className="max-w-[2200px] mx-auto px-4 sm:px-5 py-2 flex flex-wrap items-center justify-between gap-2.5">
           <div className="flex flex-wrap items-center gap-2.5">
@@ -500,7 +828,7 @@ export function Toolbar({
               value={projectFilter}
               onChange={(e) => onProjectFilterChange(e.target.value)}
               aria-label="กรองตามโครงการ"
-              className="max-w-[240px] rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-700 focus:border-sky-500 focus:outline-none"
+              className="max-w-[260px] rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-700 focus:border-sky-500 focus:outline-none"
             >
               <option value="all">ทุกโครงการ ({projects.length})</option>
               {projects.map((p) => (
@@ -517,144 +845,9 @@ export function Toolbar({
                 className="inline-flex items-center gap-1.5 rounded-lg bg-amber-100 hover:bg-amber-200 px-3 py-1.5 text-sm font-semibold text-amber-900 transition-colors"
               >
                 <Filter className="w-4 h-4" />
-                กำลังกรองอยู่ · ล้างตัวกรอง
+                ล้างตัวกรอง
               </button>
             )}
-
-            {/* Divider */}
-            <span className="hidden sm:inline-block h-5 w-px bg-slate-300 mx-0.5" />
-
-            {/* Font Family Selector */}
-            <div className="inline-flex items-center rounded-lg border border-slate-300 bg-white pl-3 pr-2 py-1 focus-within:border-sky-500 focus-within:ring-2 focus-within:ring-sky-500/20">
-              <Type className="w-4 h-4 text-slate-500 shrink-0 mr-1.5" />
-              <select
-                value={normalizedFontId}
-                onChange={(e) => onChangeFontFamily(e.target.value as BoardFontId)}
-                aria-label="เลือกแบบฟอนต์"
-                title="เลือกแบบฟอนต์ของตาราง Timeline"
-                className="bg-transparent text-sm font-medium text-slate-800 py-0.5 pr-1 focus:outline-none cursor-pointer"
-              >
-                {BOARD_FONT_OPTIONS.map((opt) => (
-                  <option key={opt.id} value={opt.id}>
-                    {opt.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            {/* Timeline Column Font Size Stepper (ช่อง Timeline) */}
-            <div
-              className="inline-flex items-center rounded-lg border border-slate-300 bg-white overflow-hidden"
-              title="ปรับขนาดฟอนต์เฉพาะช่อง Timeline ด้านซ้าย (75%–150%)"
-            >
-              <span className="px-2.5 py-1.5 text-xs font-semibold text-slate-600 bg-slate-50 border-r border-slate-200 select-none">
-                ช่อง Timeline
-              </span>
-              <button
-                type="button"
-                disabled={normalizedProjectFontScale <= MIN_BOARD_FONT_SCALE}
-                onClick={() =>
-                  onChangeProjectFontScale(
-                    Math.max(
-                      MIN_BOARD_FONT_SCALE,
-                      normalizedProjectFontScale - BOARD_FONT_SCALE_STEP
-                    )
-                  )
-                }
-                aria-label="ลดขนาดฟอนต์ช่อง Timeline"
-                title={`ลดขนาดฟอนต์ช่อง Timeline (-${BOARD_FONT_SCALE_STEP}%)`}
-                className="px-2.5 py-1.5 text-sm font-bold text-slate-700 hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed border-r border-slate-200 transition-colors"
-              >
-                A-
-              </button>
-              <select
-                value={normalizedProjectFontScale}
-                onChange={(e) => onChangeProjectFontScale(Number(e.target.value))}
-                aria-label="ขนาดฟอนต์ช่อง Timeline"
-                title="เลือกขนาดฟอนต์ช่อง Timeline (75%–150%)"
-                className="bg-transparent px-2 py-1.5 text-sm font-semibold text-slate-800 focus:outline-none cursor-pointer text-center"
-              >
-                {projectScaleSelectOptions.map((pct) => (
-                  <option key={pct} value={pct}>
-                    {pct}%
-                  </option>
-                ))}
-              </select>
-              <button
-                type="button"
-                disabled={normalizedProjectFontScale >= MAX_BOARD_FONT_SCALE}
-                onClick={() =>
-                  onChangeProjectFontScale(
-                    Math.min(
-                      MAX_BOARD_FONT_SCALE,
-                      normalizedProjectFontScale + BOARD_FONT_SCALE_STEP
-                    )
-                  )
-                }
-                aria-label="เพิ่มขนาดฟอนต์ช่อง Timeline"
-                title={`เพิ่มขนาดฟอนต์ช่อง Timeline (+${BOARD_FONT_SCALE_STEP}%)`}
-                className="px-2.5 py-1.5 text-sm font-bold text-slate-700 hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed border-l border-slate-200 transition-colors"
-              >
-                A+
-              </button>
-            </div>
-
-            {/* Event/Month Cells Font Size Stepper (ช่องกิจกรรม) */}
-            <div
-              className="inline-flex items-center rounded-lg border border-slate-300 bg-white overflow-hidden"
-              title="ปรับขนาดฟอนต์ช่องกิจกรรม หัวเดือน และหมายเหตุ (75%–150%)"
-            >
-              <span className="px-2.5 py-1.5 text-xs font-semibold text-slate-600 bg-slate-50 border-r border-slate-200 select-none">
-                ช่องกิจกรรม
-              </span>
-              <button
-                type="button"
-                disabled={normalizedFontScale <= MIN_BOARD_FONT_SCALE}
-                onClick={() =>
-                  onChangeFontScale(
-                    Math.max(
-                      MIN_BOARD_FONT_SCALE,
-                      normalizedFontScale - BOARD_FONT_SCALE_STEP
-                    )
-                  )
-                }
-                aria-label="ลดขนาดฟอนต์ช่องกิจกรรม"
-                title={`ลดขนาดฟอนต์ช่องกิจกรรม (-${BOARD_FONT_SCALE_STEP}%)`}
-                className="px-2.5 py-1.5 text-sm font-bold text-slate-700 hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed border-r border-slate-200 transition-colors"
-              >
-                A-
-              </button>
-              <select
-                value={normalizedFontScale}
-                onChange={(e) => onChangeFontScale(Number(e.target.value))}
-                aria-label="ขนาดฟอนต์ช่องกิจกรรม"
-                title="เลือกขนาดฟอนต์ช่องกิจกรรม (75%–150%)"
-                className="bg-transparent px-2 py-1.5 text-sm font-semibold text-slate-800 focus:outline-none cursor-pointer text-center"
-              >
-                {scaleSelectOptions.map((pct) => (
-                  <option key={pct} value={pct}>
-                    {pct}%
-                  </option>
-                ))}
-              </select>
-              <button
-                type="button"
-                disabled={normalizedFontScale >= MAX_BOARD_FONT_SCALE}
-                onClick={() =>
-                  onChangeFontScale(
-                    Math.min(
-                      MAX_BOARD_FONT_SCALE,
-                      normalizedFontScale + BOARD_FONT_SCALE_STEP
-                    )
-                  )
-                }
-                aria-label="เพิ่มขนาดฟอนต์ช่องกิจกรรม"
-                title={`เพิ่มขนาดฟอนต์ช่องกิจกรรม (+${BOARD_FONT_SCALE_STEP}%)`}
-                className="px-2.5 py-1.5 text-sm font-bold text-slate-700 hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed border-l border-slate-200 transition-colors"
-              >
-                A+
-              </button>
-            </div>
           </div>
 
           <div className="text-xs sm:text-sm text-slate-500 font-medium">
@@ -662,7 +855,7 @@ export function Toolbar({
             {viewMode === 'edit' && (
               <span className="hidden lg:inline text-slate-400">
                 {' '}
-                · คลิกข้อความเพื่อแก้ไข หรือลากการ์ดย้ายเดือน/โครงการได้อิสระ
+                · คลิกข้อความเพื่อแก้ไข หรือลากการ์ดย้ายเดือนได้อิสระ
               </span>
             )}
           </div>
@@ -703,3 +896,4 @@ export function Toolbar({
     </header>
   );
 }
+
