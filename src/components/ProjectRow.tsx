@@ -10,6 +10,7 @@ import {
   ArrowDown,
   ArrowUp,
   ClipboardPaste,
+  ListPlus,
   Pencil,
   Plus,
   Scissors,
@@ -197,6 +198,7 @@ interface ProjectRowProps {
   onMoveProject: (index: number, direction: -1 | 1) => void;
   onUpdateProjectAlign: (projectId: string, verticalAlign: VerticalAlign) => void;
   onTogglePageBreak?: (projectId: string) => void;
+  onBatchAddItems?: (project: ProjectWithItems) => void;
   onAddItem: (projectId: string, month: number) => void;
   onPasteItem?: (projectId: string, month: number) => void;
   onEditItem: (item: TimelineItem) => void;
@@ -226,6 +228,7 @@ export const ProjectRow = React.memo(function ProjectRow({
   onMoveProject,
   onUpdateProjectAlign,
   onTogglePageBreak,
+  onBatchAddItems,
   onAddItem,
   onPasteItem,
   onEditItem,
@@ -496,6 +499,22 @@ export const ProjectRow = React.memo(function ProjectRow({
               <Trash2 className="w-3 h-3" />
             </button>
           </div>
+        )}
+
+        {/* Batch Add Items Quick Button (Edit Mode only, bottom-right on hover) */}
+        {!readOnly && onBatchAddItems && (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onBatchAddItems(project);
+            }}
+            title="เพิ่มกิจกรรมเป็นชุดเข้าโครงการนี้"
+            className="no-print print:hidden ui-chrome-font absolute bottom-1 right-1 opacity-0 group-hover/proj:opacity-100 focus:opacity-100 inline-flex items-center gap-1 rounded-md bg-slate-900/90 hover:bg-sky-600 px-2 py-0.5 text-[11px] font-semibold text-white shadow transition-all z-20"
+          >
+            <ListPlus className="w-3 h-3" />
+            เพิ่มเป็นชุด
+          </button>
         )}
       </div>
 

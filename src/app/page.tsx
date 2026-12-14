@@ -23,6 +23,7 @@ import {
   type VerticalAlign,
 } from '@/types/timeline';
 import type { BoardUpdatedEvent } from '@/types/realtime';
+import { BatchItemModal } from '@/components/BatchItemModal';
 import {
   CreateBoardModal,
   type CreateBoardMode,
@@ -234,6 +235,8 @@ export default function TimelineDashboardPage() {
   const [editingItem, setEditingItem] = useState<TimelineItem | null>(null);
   const [defaultItemProjectId, setDefaultItemProjectId] = useState('');
   const [defaultItemMonth, setDefaultItemMonth] = useState(1);
+  const [batchModalOpen, setBatchModalOpen] = useState(false);
+  const [batchProjectId, setBatchProjectId] = useState('');
   const [saving, setSaving] = useState(false);
   const [importing, setImporting] = useState(false);
   const [exportingPdf, setExportingPdf] = useState(false);
@@ -1367,6 +1370,50 @@ export default function TimelineDashboardPage() {
     setItemModalOpen(true);
   }, []);
 
+  const handleOpenBatchAdd = useCallback((project: ProjectWithItems) => {
+    setBatchProjectId(project.id);
+    setBatchModalOpen(true);
+  }, []);
+
+  const handleSaveBatchItems = useCallback(
+    async (payloads: ItemFormPayload[]) => {
+      if (payloads.length === 0) return;
+      setSaving(true);
+      try {
+        pushUndoSnapshot();
+        const res = await apiFetch('/api/items/batch', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ items: payloads }),
+        });
+        if (!res.ok) {
+          throw new Error(
+            await readErrorMessage(res, 'เพิ่มกิจกรรมเป็นชุดไม่สำเร็จ')
+          );
+        }
+        const data = (await res.json()) as { items: TimelineItem[] };
+        const createdList = data.items ?? [];
+        setProjects((prev) =>
+          prev.map((p) => {
+            const additions = createdList.filter((i) => i.projectId === p.id);
+            if (additions.length === 0) return p;
+            return { ...p, items: [...p.items, ...additions] };
+          })
+        );
+        setBatchModalOpen(false);
+        pushToast('success', `เพิ่มกิจกรรมเป็นชุดเรียบร้อย (${createdList.length} รายการ)`);
+      } catch (err) {
+        pushToast(
+          'error',
+          err instanceof Error ? err.message : 'เพิ่มกิจกรรมเป็นชุดไม่สำเร็จ'
+        );
+      } finally {
+        setSaving(false);
+      }
+    },
+    [apiFetch, pushToast, pushUndoSnapshot]
+  );
+
   const handleOpenEditItem = useCallback((item: TimelineItem) => {
     setEditingItem(item);
     setDefaultItemProjectId(item.projectId);
@@ -1780,7 +1827,13 @@ export default function TimelineDashboardPage() {
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (viewRef.current !== 'board') return;
-      if (itemModalOpen || projectModalOpen || createBoardModalOpen || confirmDialog) {
+      if (
+        itemModalOpen ||
+        batchModalOpen ||
+        projectModalOpen ||
+        createBoardModalOpen ||
+        confirmDialog
+      ) {
         return;
       }
       const target = e.target as HTMLElement | null;
@@ -1807,6 +1860,7 @@ export default function TimelineDashboardPage() {
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [
+    batchModalOpen,
     confirmDialog,
     createBoardModalOpen,
     handleRedo,
@@ -2213,6 +2267,7 @@ export default function TimelineDashboardPage() {
             onMoveProject={handleMoveProject}
             onUpdateProjectAlign={handleUpdateProjectAlign}
             onAlignAllProjects={handleAlignAllProjects}
+            onBatchAddItems={handleOpenBatchAdd}
             onAddItem={handleOpenAddItem}
             onPasteItem={handlePasteItem}
             onEditItem={handleOpenEditItem}
@@ -2253,6 +2308,17 @@ export default function TimelineDashboardPage() {
         onSave={handleSaveItem}
         onDuplicate={handleDuplicateItem}
         onDelete={handleDeleteItemById}
+      />
+
+      {/* Batch Add Items Modal */}
+      <BatchItemModal
+        open={batchModalOpen}
+        defaultProjectId={batchProjectId}
+        projects={projects}
+        months={board.months}
+        saving={saving}
+        onClose={() => setBatchModalOpen(false)}
+        onSaveBatch={handleSaveBatchItems}
       />
 
       {sharedOverlays}

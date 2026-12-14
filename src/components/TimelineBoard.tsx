@@ -92,6 +92,7 @@ interface TimelineBoardProps {
   onMoveProject: (index: number, direction: -1 | 1) => void;
   onUpdateProjectAlign: (projectId: string, verticalAlign: VerticalAlign) => void;
   onAlignAllProjects: (verticalAlign: VerticalAlign) => void;
+  onBatchAddItems?: (project: ProjectWithItems) => void;
   onAddItem: (projectId: string, month: number) => void;
   onPasteItem: (projectId: string, month: number) => void;
   onEditItem: (item: TimelineItem) => void;
@@ -281,6 +282,7 @@ export function TimelineBoard({
   onMoveProject,
   onUpdateProjectAlign,
   onAlignAllProjects,
+  onBatchAddItems,
   onAddItem,
   onPasteItem,
   onEditItem,
@@ -1670,6 +1672,7 @@ export function TimelineBoard({
                         onMoveProject={onMoveProject}
                         onUpdateProjectAlign={onUpdateProjectAlign}
                         onTogglePageBreak={handleTogglePageBreak}
+                        onBatchAddItems={onBatchAddItems}
                         onAddItem={onAddItem}
                         onPasteItem={onPasteItem}
                         onEditItem={onEditItem}
