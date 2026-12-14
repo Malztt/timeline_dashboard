@@ -52,6 +52,11 @@ body {
   color: #0f172a;
 }
 
+/* Consistent optical sizing for app navigation/toolbar chrome (avoids TH SarabunPSK's smaller x-height) */
+.ui-chrome-font {
+  font-family: var(--font-sarabun), "Sarabun", var(--font-noto-sans-thai), system-ui, -apple-system, sans-serif;
+}
+
 /* Custom subtle scrollbars for edit mode */
 ::-webkit-scrollbar {
   width: 8px;

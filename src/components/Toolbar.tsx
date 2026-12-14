@@ -162,45 +162,45 @@ export function Toolbar({
   return (
     <header
       data-timeline-toolbar="true"
-      className="no-print print:hidden sticky left-0 z-30 max-w-[100vw] shrink-0 bg-white/95 backdrop-blur border-b border-slate-200 shadow-xs"
+      className="no-print print:hidden ui-chrome-font sticky left-0 z-30 max-w-[100vw] shrink-0 bg-white/95 backdrop-blur border-b border-slate-200 shadow-xs"
     >
       {/* Row 1: Primary Actions */}
-      <div className="max-w-[1920px] mx-auto px-3 sm:px-4 py-2 flex flex-wrap items-center justify-between gap-2">
+      <div className="max-w-[2200px] mx-auto px-4 sm:px-5 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
         {/* Left: Mode Switch + A3 Scale Badge */}
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex rounded-lg bg-slate-100 p-0.5 border border-slate-200">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <div className="inline-flex rounded-lg bg-slate-100 p-1 border border-slate-200">
             <button
               type="button"
               onClick={() => onChangeViewMode('edit')}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold transition-all ${
+              className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-md text-sm font-semibold transition-all ${
                 viewMode === 'edit'
                   ? 'bg-white text-slate-900 shadow-xs'
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
-              <Edit3 className="w-3.5 h-3.5" />
+              <Edit3 className="w-4 h-4" />
               โหมดแก้ไข (เต็มจอ)
             </button>
             <button
               type="button"
               onClick={() => onChangeViewMode('preview')}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold transition-all ${
+              className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-md text-sm font-semibold transition-all ${
                 viewMode === 'preview'
                   ? 'bg-sky-600 text-white shadow-xs'
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
-              <FileSpreadsheet className="w-3.5 h-3.5" />
+              <FileSpreadsheet className="w-4 h-4" />
               พรีวิว {paperLabel} (PDF)
             </button>
           </div>
 
           {/* Paper Size Selector: A3 Landscape | A4 Landscape */}
-          <div className="inline-flex rounded-lg bg-slate-100 p-0.5 border border-slate-200">
+          <div className="inline-flex rounded-lg bg-slate-100 p-1 border border-slate-200">
             <button
               type="button"
               onClick={() => onChangePaperSize('a3')}
-              className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-all ${
+              className={`px-3 py-1.5 rounded-md text-sm font-semibold transition-all ${
                 paperSize === 'a3'
                   ? 'bg-white text-slate-900 shadow-xs'
                   : 'text-slate-600 hover:text-slate-900'
@@ -212,7 +212,7 @@ export function Toolbar({
             <button
               type="button"
               onClick={() => onChangePaperSize('a4')}
-              className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-all ${
+              className={`px-3 py-1.5 rounded-md text-sm font-semibold transition-all ${
                 paperSize === 'a4'
                   ? 'bg-white text-slate-900 shadow-xs'
                   : 'text-slate-600 hover:text-slate-900'
@@ -224,11 +224,11 @@ export function Toolbar({
           </div>
 
           {/* Print Layout Mode Selector: Fit-on-1-Page | Multi-Page */}
-          <div className="inline-flex rounded-lg bg-slate-100 p-0.5 border border-slate-200">
+          <div className="inline-flex rounded-lg bg-slate-100 p-1 border border-slate-200">
             <button
               type="button"
               onClick={() => onChangePrintLayoutMode('fit1')}
-              className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-all ${
+              className={`px-3 py-1.5 rounded-md text-sm font-semibold transition-all ${
                 printLayoutMode === 'fit1'
                   ? 'bg-emerald-600 text-white shadow-xs'
                   : 'text-slate-600 hover:text-slate-900'
@@ -240,7 +240,7 @@ export function Toolbar({
             <button
               type="button"
               onClick={() => onChangePrintLayoutMode('multipage')}
-              className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-all ${
+              className={`px-3 py-1.5 rounded-md text-sm font-semibold transition-all ${
                 printLayoutMode === 'multipage'
                   ? 'bg-white text-slate-900 shadow-xs'
                   : 'text-slate-600 hover:text-slate-900'
@@ -253,11 +253,11 @@ export function Toolbar({
 
           {/* Board Width Mode Toggle (Edit Mode only): Wide Horizontal Scroll vs Fit Screen */}
           {viewMode === 'edit' && (
-            <div className="inline-flex rounded-lg bg-slate-100 p-0.5 border border-slate-200">
+            <div className="inline-flex rounded-lg bg-slate-100 p-1 border border-slate-200">
               <button
                 type="button"
                 onClick={() => onChangeBoardWidthMode('scroll')}
-                className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-all ${
+                className={`px-3 py-1.5 rounded-md text-sm font-semibold transition-all ${
                   boardWidthMode === 'scroll'
                     ? 'bg-white text-sky-800 shadow-xs'
                     : 'text-slate-600 hover:text-slate-900'
@@ -269,7 +269,7 @@ export function Toolbar({
               <button
                 type="button"
                 onClick={() => onChangeBoardWidthMode('fit')}
-                className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-all ${
+                className={`px-3 py-1.5 rounded-md text-sm font-semibold transition-all ${
                   boardWidthMode === 'fit'
                     ? 'bg-white text-slate-900 shadow-xs'
                     : 'text-slate-600 hover:text-slate-900'
@@ -282,11 +282,11 @@ export function Toolbar({
           )}
 
           {/* Column Width Mode Toggle: Auto-Fit by Content vs Equal */}
-          <div className="inline-flex rounded-lg bg-slate-100 p-0.5 border border-slate-200">
+          <div className="inline-flex rounded-lg bg-slate-100 p-1 border border-slate-200">
             <button
               type="button"
               onClick={() => onChangeColumnWidthMode('auto')}
-              className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-all ${
+              className={`px-3 py-1.5 rounded-md text-sm font-semibold transition-all ${
                 columnWidthMode === 'auto'
                   ? 'bg-white text-sky-800 shadow-xs'
                   : 'text-slate-600 hover:text-slate-900'
@@ -298,7 +298,7 @@ export function Toolbar({
             <button
               type="button"
               onClick={() => onChangeColumnWidthMode('equal')}
-              className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-all ${
+              className={`px-3 py-1.5 rounded-md text-sm font-semibold transition-all ${
                 columnWidthMode === 'equal'
                   ? 'bg-white text-slate-900 shadow-xs'
                   : 'text-slate-600 hover:text-slate-900'
@@ -310,10 +310,10 @@ export function Toolbar({
           </div>
 
           {viewMode === 'preview' && (
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-2">
               <span
                 data-preview-status-badge="true"
-                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold border ${
+                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-bold border ${
                   printLayoutMode === 'fit1'
                     ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
                     : pageCount > 1
@@ -330,10 +330,10 @@ export function Toolbar({
                 <button
                   type="button"
                   onClick={onResetAutoPageBreaks}
-                  className="inline-flex items-center gap-1 rounded-lg border border-rose-300 bg-rose-50 hover:bg-rose-100 px-2.5 py-1 text-[11px] font-semibold text-rose-800 transition-colors"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-rose-300 bg-rose-50 hover:bg-rose-100 px-3 py-1.5 text-sm font-semibold text-rose-800 transition-colors"
                   title="ล้างจุดแบ่งหน้าที่กำหนดเอง กลับไปแบ่งหน้าอัตโนมัติ"
                 >
-                  <Scissors className="w-3 h-3" />
+                  <Scissors className="w-4 h-4" />
                   แบ่งหน้าอัตโนมัติ
                 </button>
               )}
@@ -342,19 +342,19 @@ export function Toolbar({
         </div>
 
         {/* Right: Sync Badge + Primary Print + Project + Excel + Reset */}
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-2">
           {syncMode === 'pusher' ? (
             <span
-              className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-800"
+              className="inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-sm font-semibold text-emerald-800"
               title={
                 onlineUsers.length > 0
                   ? `ซิงก์แบบเรียลไทม์ (Live) · ออนไลน์ ${onlineUsers.length} คน: ${onlineUsers.map((u) => u.name).join(', ')}`
                   : 'ซิงก์แบบเรียลไทม์ (Live)'
               }
             >
-              <span className="relative flex h-2 w-2">
+              <span className="relative flex h-2.5 w-2.5">
                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
-                <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
+                <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500" />
               </span>
               <span>
                 Live{onlineUsers.length > 0 ? ` · ${onlineUsers.length} คน` : ''}
@@ -364,7 +364,7 @@ export function Toolbar({
                   {onlineUsers.slice(0, 4).map((u) => (
                     <span
                       key={u.id}
-                      className="inline-block h-2.5 w-2.5 rounded-full ring-1 ring-white"
+                      className="inline-block h-3 w-3 rounded-full ring-1 ring-white"
                       style={{ backgroundColor: u.color }}
                       title={u.name}
                     />
@@ -374,18 +374,18 @@ export function Toolbar({
             </span>
           ) : syncMode === 'connecting' ? (
             <span
-              className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-semibold text-slate-600"
+              className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 text-sm font-semibold text-slate-600"
               title="กำลังเชื่อมต่อระบบซิงก์เรียลไทม์..."
             >
-              <span className="inline-block h-2 w-2 rounded-full bg-amber-400 animate-pulse" />
+              <span className="inline-block h-2.5 w-2.5 rounded-full bg-amber-400 animate-pulse" />
               กำลังเชื่อมต่อ...
             </span>
           ) : (
             <span
-              className="inline-flex items-center gap-1.5 rounded-full border border-sky-200 bg-sky-50 px-2.5 py-1 text-[11px] font-semibold text-sky-800"
+              className="inline-flex items-center gap-2 rounded-full border border-sky-200 bg-sky-50 px-3 py-1.5 text-sm font-semibold text-sky-800"
               title="ซิงก์อัตโนมัติทุก 2.5 วินาที (ตั้งค่า Pusher Key ใน Vercel เพื่อเปิดโหมด Live Drag แบบทันที)"
             >
-              <span className="inline-block h-2 w-2 rounded-full bg-sky-500" />
+              <span className="inline-block h-2.5 w-2.5 rounded-full bg-sky-500" />
               Auto-sync
             </span>
           )}
@@ -393,9 +393,9 @@ export function Toolbar({
           <button
             type="button"
             onClick={onAddProject}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-sky-200 bg-sky-50 hover:bg-sky-100 px-3 py-1.5 text-xs font-semibold text-sky-800 transition-colors"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-sky-200 bg-sky-50 hover:bg-sky-100 px-3.5 py-2 text-sm font-semibold text-sky-800 transition-colors"
           >
-            <Plus className="w-3.5 h-3.5" />
+            <Plus className="w-4 h-4" />
             เพิ่มโครงการ
           </button>
 
@@ -410,30 +410,30 @@ export function Toolbar({
             type="button"
             disabled={importing}
             onClick={() => fileInputRef.current?.click()}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 disabled:opacity-60 px-2.5 py-1.5 text-xs font-semibold text-slate-700 transition-colors"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 disabled:opacity-60 px-3.5 py-2 text-sm font-semibold text-slate-700 transition-colors"
             title="นำเข้าข้อมูลจากไฟล์ Excel (.xlsx)"
           >
-            <Upload className="w-3.5 h-3.5" />
+            <Upload className="w-4 h-4" />
             {importing ? 'กำลังนำเข้า...' : 'นำเข้า Excel (.xlsx)'}
           </button>
 
           <a
             href={`/api/export-excel?paper=${paperSize}&boardId=${encodeURIComponent(activeBoardId)}`}
             download={`Timeline-Dashboard-${paperLabel}.xlsx`}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 px-2.5 py-1.5 text-xs font-semibold text-emerald-800 transition-colors"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 px-3.5 py-2 text-sm font-semibold text-emerald-800 transition-colors"
             title={`ดาวน์โหลดไฟล์ Excel ตั้งค่าหน้ากระดาษ ${paperLabel} แนวนอน`}
           >
-            <Download className="w-3.5 h-3.5" />
+            <Download className="w-4 h-4" />
             ส่งออก Excel ({paperLabel})
           </a>
 
           <button
             type="button"
             onClick={onRequestReset}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white hover:bg-rose-50 hover:text-rose-700 hover:border-rose-200 px-2.5 py-1.5 text-xs font-semibold text-slate-600 transition-colors"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white hover:bg-rose-50 hover:text-rose-700 hover:border-rose-200 px-3.5 py-2 text-sm font-semibold text-slate-600 transition-colors"
             title="รีเซ็ตข้อมูลกลับเป็นข้อมูลตั้งต้นปีงบประมาณ 70"
           >
-            <RotateCcw className="w-3.5 h-3.5" />
+            <RotateCcw className="w-4 h-4" />
             รีเซ็ตข้อมูลปี 70
           </button>
 
@@ -441,17 +441,17 @@ export function Toolbar({
             type="button"
             disabled={exportingPdf}
             onClick={onExportPdf}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 disabled:opacity-60 px-3.5 py-1.5 text-xs font-bold text-white shadow-sm transition-colors"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 disabled:opacity-60 px-4 py-2 text-sm font-bold text-white shadow-sm transition-colors"
             title={`ดาวน์โหลดไฟล์ PDF ขนาด ${paperLabel} แนวนอนทันที`}
           >
             {exportingPdf ? (
               <>
-                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                <Loader2 className="w-4 h-4 animate-spin" />
                 กำลังสร้าง PDF...
               </>
             ) : (
               <>
-                <FileDown className="w-3.5 h-3.5" />
+                <FileDown className="w-4 h-4" />
                 ดาวน์โหลด PDF ({paperLabel})
               </>
             )}
@@ -460,10 +460,10 @@ export function Toolbar({
           <button
             type="button"
             onClick={onPrint}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 px-3 py-1.5 text-xs font-bold text-white shadow-sm transition-colors"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 px-3.5 py-2 text-sm font-bold text-white shadow-sm transition-colors"
             title={`สั่งพิมพ์กระดาษ ${paperLabel} แนวนอน`}
           >
-            <Printer className="w-3.5 h-3.5" />
+            <Printer className="w-4 h-4" />
             พิมพ์ ({paperLabel})
           </button>
         </div>
@@ -471,26 +471,26 @@ export function Toolbar({
 
       {/* Row 2: Search & Filter Bar */}
       <div className="border-t border-slate-100 bg-slate-50/80">
-        <div className="max-w-[1920px] mx-auto px-3 sm:px-4 py-1.5 flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-2">
+        <div className="max-w-[2200px] mx-auto px-4 sm:px-5 py-2 flex flex-wrap items-center justify-between gap-2.5">
+          <div className="flex flex-wrap items-center gap-2.5">
             {/* Search */}
             <div className="relative">
-              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => onSearchChange(e.target.value)}
                 placeholder="ค้นหากิจกรรม, วันที่, โครงการ..."
-                className="w-56 sm:w-64 rounded-lg border border-slate-300 bg-white pl-8 pr-7 py-1 text-xs text-slate-900 placeholder:text-slate-400 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20"
+                className="w-64 sm:w-72 rounded-lg border border-slate-300 bg-white pl-9 pr-8 py-1.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20"
               />
               {searchQuery && (
                 <button
                   type="button"
                   onClick={() => onSearchChange('')}
-                  className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700"
                   aria-label="ล้างคำค้นหา"
                 >
-                  <X className="w-3.5 h-3.5" />
+                  <X className="w-4 h-4" />
                 </button>
               )}
             </div>
@@ -500,7 +500,7 @@ export function Toolbar({
               value={projectFilter}
               onChange={(e) => onProjectFilterChange(e.target.value)}
               aria-label="กรองตามโครงการ"
-              className="max-w-[200px] rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs text-slate-700 focus:border-sky-500 focus:outline-none"
+              className="max-w-[240px] rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-700 focus:border-sky-500 focus:outline-none"
             >
               <option value="all">ทุกโครงการ ({projects.length})</option>
               {projects.map((p) => (
@@ -514,25 +514,25 @@ export function Toolbar({
               <button
                 type="button"
                 onClick={onClearFilters}
-                className="inline-flex items-center gap-1 rounded-md bg-amber-100 hover:bg-amber-200 px-2 py-1 text-[11px] font-semibold text-amber-900 transition-colors"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-amber-100 hover:bg-amber-200 px-3 py-1.5 text-sm font-semibold text-amber-900 transition-colors"
               >
-                <Filter className="w-3 h-3" />
+                <Filter className="w-4 h-4" />
                 กำลังกรองอยู่ · ล้างตัวกรอง
               </button>
             )}
 
             {/* Divider */}
-            <span className="hidden sm:inline-block h-4 w-px bg-slate-300 mx-0.5" />
+            <span className="hidden sm:inline-block h-5 w-px bg-slate-300 mx-0.5" />
 
             {/* Font Family Selector */}
-            <div className="inline-flex items-center rounded-lg border border-slate-300 bg-white pl-2 pr-1 py-0.5 focus-within:border-sky-500 focus-within:ring-2 focus-within:ring-sky-500/20">
-              <Type className="w-3.5 h-3.5 text-slate-500 shrink-0 mr-1" />
+            <div className="inline-flex items-center rounded-lg border border-slate-300 bg-white pl-3 pr-2 py-1 focus-within:border-sky-500 focus-within:ring-2 focus-within:ring-sky-500/20">
+              <Type className="w-4 h-4 text-slate-500 shrink-0 mr-1.5" />
               <select
                 value={normalizedFontId}
                 onChange={(e) => onChangeFontFamily(e.target.value as BoardFontId)}
                 aria-label="เลือกแบบฟอนต์"
                 title="เลือกแบบฟอนต์ของตาราง Timeline"
-                className="bg-transparent text-xs font-medium text-slate-800 py-0.5 pr-1 focus:outline-none cursor-pointer"
+                className="bg-transparent text-sm font-medium text-slate-800 py-0.5 pr-1 focus:outline-none cursor-pointer"
               >
                 {BOARD_FONT_OPTIONS.map((opt) => (
                   <option key={opt.id} value={opt.id}>
@@ -547,7 +547,7 @@ export function Toolbar({
               className="inline-flex items-center rounded-lg border border-slate-300 bg-white overflow-hidden"
               title="ปรับขนาดฟอนต์เฉพาะช่อง Timeline ด้านซ้าย (75%–150%)"
             >
-              <span className="px-1.5 py-1 text-[10.5px] font-semibold text-slate-500 bg-slate-50 border-r border-slate-200 select-none">
+              <span className="px-2.5 py-1.5 text-xs font-semibold text-slate-600 bg-slate-50 border-r border-slate-200 select-none">
                 ช่อง Timeline
               </span>
               <button
@@ -563,7 +563,7 @@ export function Toolbar({
                 }
                 aria-label="ลดขนาดฟอนต์ช่อง Timeline"
                 title={`ลดขนาดฟอนต์ช่อง Timeline (-${BOARD_FONT_SCALE_STEP}%)`}
-                className="px-1.5 py-1 text-[11px] font-bold text-slate-700 hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed border-r border-slate-200 transition-colors"
+                className="px-2.5 py-1.5 text-sm font-bold text-slate-700 hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed border-r border-slate-200 transition-colors"
               >
                 A-
               </button>
@@ -572,7 +572,7 @@ export function Toolbar({
                 onChange={(e) => onChangeProjectFontScale(Number(e.target.value))}
                 aria-label="ขนาดฟอนต์ช่อง Timeline"
                 title="เลือกขนาดฟอนต์ช่อง Timeline (75%–150%)"
-                className="bg-transparent px-1 py-1 text-[11px] font-semibold text-slate-800 focus:outline-none cursor-pointer text-center"
+                className="bg-transparent px-2 py-1.5 text-sm font-semibold text-slate-800 focus:outline-none cursor-pointer text-center"
               >
                 {projectScaleSelectOptions.map((pct) => (
                   <option key={pct} value={pct}>
@@ -593,7 +593,7 @@ export function Toolbar({
                 }
                 aria-label="เพิ่มขนาดฟอนต์ช่อง Timeline"
                 title={`เพิ่มขนาดฟอนต์ช่อง Timeline (+${BOARD_FONT_SCALE_STEP}%)`}
-                className="px-1.5 py-1 text-[11px] font-bold text-slate-700 hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed border-l border-slate-200 transition-colors"
+                className="px-2.5 py-1.5 text-sm font-bold text-slate-700 hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed border-l border-slate-200 transition-colors"
               >
                 A+
               </button>
@@ -604,7 +604,7 @@ export function Toolbar({
               className="inline-flex items-center rounded-lg border border-slate-300 bg-white overflow-hidden"
               title="ปรับขนาดฟอนต์ช่องกิจกรรม หัวเดือน และหมายเหตุ (75%–150%)"
             >
-              <span className="px-1.5 py-1 text-[10.5px] font-semibold text-slate-500 bg-slate-50 border-r border-slate-200 select-none">
+              <span className="px-2.5 py-1.5 text-xs font-semibold text-slate-600 bg-slate-50 border-r border-slate-200 select-none">
                 ช่องกิจกรรม
               </span>
               <button
@@ -620,7 +620,7 @@ export function Toolbar({
                 }
                 aria-label="ลดขนาดฟอนต์ช่องกิจกรรม"
                 title={`ลดขนาดฟอนต์ช่องกิจกรรม (-${BOARD_FONT_SCALE_STEP}%)`}
-                className="px-1.5 py-1 text-[11px] font-bold text-slate-700 hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed border-r border-slate-200 transition-colors"
+                className="px-2.5 py-1.5 text-sm font-bold text-slate-700 hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed border-r border-slate-200 transition-colors"
               >
                 A-
               </button>
@@ -629,7 +629,7 @@ export function Toolbar({
                 onChange={(e) => onChangeFontScale(Number(e.target.value))}
                 aria-label="ขนาดฟอนต์ช่องกิจกรรม"
                 title="เลือกขนาดฟอนต์ช่องกิจกรรม (75%–150%)"
-                className="bg-transparent px-1 py-1 text-[11px] font-semibold text-slate-800 focus:outline-none cursor-pointer text-center"
+                className="bg-transparent px-2 py-1.5 text-sm font-semibold text-slate-800 focus:outline-none cursor-pointer text-center"
               >
                 {scaleSelectOptions.map((pct) => (
                   <option key={pct} value={pct}>
@@ -650,14 +650,14 @@ export function Toolbar({
                 }
                 aria-label="เพิ่มขนาดฟอนต์ช่องกิจกรรม"
                 title={`เพิ่มขนาดฟอนต์ช่องกิจกรรม (+${BOARD_FONT_SCALE_STEP}%)`}
-                className="px-1.5 py-1 text-[11px] font-bold text-slate-700 hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed border-l border-slate-200 transition-colors"
+                className="px-2.5 py-1.5 text-sm font-bold text-slate-700 hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed border-l border-slate-200 transition-colors"
               >
                 A+
               </button>
             </div>
           </div>
 
-          <div className="text-[11px] text-slate-500 font-medium">
+          <div className="text-xs sm:text-sm text-slate-500 font-medium">
             แสดง {visibleItemsCount} / {totalItems} กิจกรรม · {projects.length} โครงการ
             {viewMode === 'edit' && (
               <span className="hidden lg:inline text-slate-400">
@@ -675,7 +675,7 @@ export function Toolbar({
           data-clipboard-banner="true"
           className="no-print print:hidden border-t border-sky-200 bg-sky-50/95"
         >
-          <div className="max-w-[1920px] mx-auto px-3 sm:px-4 py-1.5 flex flex-wrap items-center justify-between gap-2 text-xs text-sky-950">
+          <div className="max-w-[2200px] mx-auto px-4 sm:px-5 py-2 flex flex-wrap items-center justify-between gap-2 text-sm text-sky-950">
             <div className="flex items-center gap-2 min-w-0">
               <span className="font-bold truncate">
                 📋 คัดลอกอยู่: &ldquo;
@@ -692,9 +692,9 @@ export function Toolbar({
             <button
               type="button"
               onClick={onClearCopiedItem}
-              className="inline-flex items-center gap-1 rounded-md border border-sky-300 bg-white hover:bg-sky-100 px-2 py-0.5 text-[11px] font-semibold text-sky-900 transition-colors shrink-0"
+              className="inline-flex items-center gap-1 rounded-md border border-sky-300 bg-white hover:bg-sky-100 px-3 py-1 text-xs font-semibold text-sky-900 transition-colors shrink-0"
             >
-              <X className="w-3 h-3" />
+              <X className="w-3.5 h-3.5" />
               ล้าง
             </button>
           </div>

@@ -76,25 +76,25 @@ export function TimelineTabsBar({
   };
 
   return (
-    <div className="no-print print:hidden sticky left-0 z-40 max-w-[100vw] shrink-0 bg-slate-100 border-b border-slate-200">
-      <div className="max-w-[1920px] mx-auto px-3 sm:px-4 pt-1.5 flex items-end gap-1">
-        <div className="flex items-center gap-1.5 pb-1 pr-2 mr-1 border-r border-slate-300 shrink-0">
+    <div className="no-print print:hidden ui-chrome-font sticky left-0 z-40 max-w-[100vw] shrink-0 bg-slate-100 border-b border-slate-200">
+      <div className="max-w-[2200px] mx-auto px-4 sm:px-5 pt-2 flex items-end gap-1.5">
+        <div className="flex items-center gap-2 pb-1.5 pr-3 mr-1 border-r border-slate-300 shrink-0">
           <button
             type="button"
             disabled={busy}
             onClick={onGoHome}
             data-go-home="true"
-            className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white hover:bg-sky-50 hover:border-sky-300 hover:text-sky-800 disabled:opacity-50 px-2.5 py-1 text-xs font-semibold text-slate-700 shadow-2xs transition-colors"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white hover:bg-sky-50 hover:border-sky-300 hover:text-sky-800 disabled:opacity-50 px-3.5 py-1.5 text-sm font-semibold text-slate-700 shadow-2xs transition-colors"
             title="กลับไปหน้าหลักเลือก Timeline"
           >
-            <ArrowLeft className="w-3.5 h-3.5" />
-            <Home className="w-3.5 h-3.5" />
+            <ArrowLeft className="w-4 h-4" />
+            <Home className="w-4 h-4" />
             หน้าหลัก
           </button>
         </div>
 
         {/* Timeline Tabs (horizontally scrollable without clipping dropdown) */}
-        <div className="flex items-end gap-1 min-w-0 overflow-x-auto">
+        <div className="flex items-end gap-1.5 min-w-0 overflow-x-auto">
           {boards.map((board) => {
             const isActive = board.id === activeBoardId;
             const isEditing = editingId === board.id;
@@ -102,14 +102,14 @@ export function TimelineTabsBar({
             return (
               <div
                 key={board.id}
-                className={`group relative flex items-center gap-1.5 rounded-t-lg border border-b-0 px-3 py-1.5 text-xs transition-colors shrink-0 ${
+                className={`group relative flex items-center gap-2 rounded-t-lg border border-b-0 px-4 py-2 text-sm transition-colors shrink-0 ${
                   isActive
                     ? 'bg-white border-slate-300 text-slate-900 font-bold shadow-2xs -mb-px z-10'
                     : 'bg-slate-200/70 border-transparent text-slate-600 hover:bg-slate-200 hover:text-slate-900 font-medium'
                 }`}
               >
                 {isEditing ? (
-                  <div className="flex items-center gap-1">
+                  <div className="flex items-center gap-1.5">
                     <input
                       type="text"
                       value={draftName}
@@ -124,25 +124,25 @@ export function TimelineTabsBar({
                         }
                       }}
                       autoFocus
-                      className="w-36 rounded border border-sky-500 bg-white px-1.5 py-0.5 text-xs font-semibold text-slate-900 focus:outline-none"
+                      className="w-44 rounded border border-sky-500 bg-white px-2 py-0.5 text-sm font-semibold text-slate-900 focus:outline-none"
                     />
                     <button
                       type="button"
                       onMouseDown={(e) => e.preventDefault()}
                       onClick={() => void commitRename()}
-                      className="p-0.5 text-emerald-600 hover:text-emerald-700"
+                      className="p-1 text-emerald-600 hover:text-emerald-700"
                       title="บันทึกชื่อแท็บ"
                     >
-                      <Check className="w-3.5 h-3.5" />
+                      <Check className="w-4 h-4" />
                     </button>
                     <button
                       type="button"
                       onMouseDown={(e) => e.preventDefault()}
                       onClick={() => setEditingId(null)}
-                      className="p-0.5 text-slate-400 hover:text-slate-700"
+                      className="p-1 text-slate-400 hover:text-slate-700"
                       title="ยกเลิก"
                     >
-                      <X className="w-3.5 h-3.5" />
+                      <X className="w-4 h-4" />
                     </button>
                   </div>
                 ) : (
@@ -152,14 +152,14 @@ export function TimelineTabsBar({
                       disabled={busy}
                       onClick={() => onSelectBoard(board.id)}
                       onDoubleClick={() => startRename(board)}
-                      className="max-w-[200px] truncate text-left focus:outline-none"
+                      className="max-w-[240px] truncate text-left focus:outline-none"
                       title={`${board.tabName} (ดับเบิลคลิกเพื่อเปลี่ยนชื่อ)`}
                     >
                       {board.tabName}
                     </button>
 
                     <div
-                      className={`inline-flex items-center gap-0.5 ml-0.5 ${
+                      className={`inline-flex items-center gap-1 ml-0.5 ${
                         isActive
                           ? 'opacity-80 group-hover:opacity-100'
                           : 'opacity-0 group-hover:opacity-100'
@@ -174,9 +174,9 @@ export function TimelineTabsBar({
                         }}
                         title="คัดลอกหน้านี้ไปสร้างหน้า Timeline ใหม่"
                         aria-label={`คัดลอก ${board.tabName}`}
-                        className="p-0.5 rounded hover:bg-sky-100 hover:text-sky-700 text-slate-500"
+                        className="p-1 rounded hover:bg-sky-100 hover:text-sky-700 text-slate-500"
                       >
-                        <CopyPlus className="w-3 h-3" />
+                        <CopyPlus className="w-3.5 h-3.5" />
                       </button>
                       <button
                         type="button"
@@ -187,9 +187,9 @@ export function TimelineTabsBar({
                         }}
                         title="เปลี่ยนชื่อแท็บ"
                         aria-label={`เปลี่ยนชื่อ ${board.tabName}`}
-                        className="p-0.5 rounded hover:bg-amber-100 hover:text-amber-700 text-slate-500"
+                        className="p-1 rounded hover:bg-amber-100 hover:text-amber-700 text-slate-500"
                       >
-                        <Pencil className="w-3 h-3" />
+                        <Pencil className="w-3.5 h-3.5" />
                       </button>
                       {boards.length > 1 && (
                         <button
@@ -201,9 +201,9 @@ export function TimelineTabsBar({
                           }}
                           title="ลบหน้า Timeline นี้"
                           aria-label={`ลบ ${board.tabName}`}
-                          className="p-0.5 rounded hover:bg-rose-100 hover:text-rose-700 text-slate-500"
+                          className="p-1 rounded hover:bg-rose-100 hover:text-rose-700 text-slate-500"
                         >
-                          <Trash2 className="w-3 h-3" />
+                          <Trash2 className="w-3.5 h-3.5" />
                         </button>
                       )}
                     </div>
@@ -215,20 +215,20 @@ export function TimelineTabsBar({
         </div>
 
         {/* Add New Timeline Button + Popover Menu */}
-        <div ref={menuRef} className="relative pb-1 ml-1 shrink-0">
+        <div ref={menuRef} className="relative pb-1.5 ml-1.5 shrink-0">
           <button
             type="button"
             disabled={busy}
             onClick={() => setMenuOpen((prev) => !prev)}
-            className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white hover:bg-sky-50 hover:border-sky-300 hover:text-sky-800 disabled:opacity-50 px-2.5 py-1 text-xs font-semibold text-slate-700 shadow-2xs transition-colors"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white hover:bg-sky-50 hover:border-sky-300 hover:text-sky-800 disabled:opacity-50 px-3.5 py-1.5 text-sm font-semibold text-slate-700 shadow-2xs transition-colors"
             title="สร้างหน้า Timeline ใหม่ หรือคัดลอกจากหน้าเดิม"
           >
-            <Plus className="w-3.5 h-3.5" />
+            <Plus className="w-4 h-4" />
             สร้างหน้าใหม่
           </button>
 
           {menuOpen && (
-            <div className="absolute left-0 top-full mt-1 z-50 w-64 rounded-lg border border-slate-200 bg-white shadow-xl py-1 text-xs">
+            <div className="absolute left-0 top-full mt-1.5 z-50 w-72 rounded-xl border border-slate-200 bg-white shadow-xl py-1.5 text-sm">
               {activeBoard && (
                 <button
                   type="button"
@@ -236,14 +236,14 @@ export function TimelineTabsBar({
                     setMenuOpen(false);
                     onCopyBoard(activeBoard);
                   }}
-                  className="w-full flex items-start gap-2.5 px-3 py-2 text-left hover:bg-sky-50 transition-colors"
+                  className="w-full flex items-start gap-3 px-3.5 py-2.5 text-left hover:bg-sky-50 transition-colors"
                 >
-                  <CopyPlus className="w-4 h-4 text-sky-600 shrink-0 mt-0.5" />
+                  <CopyPlus className="w-5 h-5 text-sky-600 shrink-0 mt-0.5" />
                   <div>
                     <div className="font-semibold text-slate-900">
                       คัดลอกจากหน้าปัจจุบัน
                     </div>
-                    <div className="text-[11px] text-slate-500 truncate max-w-[190px]">
+                    <div className="text-xs text-slate-500 truncate max-w-[210px]">
                       ก๊อปปี้ &ldquo;{activeBoard.tabName}&rdquo; ทั้งหมดไปสร้างแท็บใหม่
                     </div>
                   </div>
@@ -255,14 +255,14 @@ export function TimelineTabsBar({
                   setMenuOpen(false);
                   onCreateBlankBoard();
                 }}
-                className="w-full flex items-start gap-2.5 px-3 py-2 text-left hover:bg-slate-50 transition-colors"
+                className="w-full flex items-start gap-3 px-3.5 py-2.5 text-left hover:bg-slate-50 transition-colors"
               >
-                <FilePlus2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                <FilePlus2 className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
                 <div>
                   <div className="font-semibold text-slate-900">
                     สร้างหน้าว่างใหม่
                   </div>
-                  <div className="text-[11px] text-slate-500">
+                  <div className="text-xs text-slate-500">
                     เลือกช่วงเดือน–ปี พ.ศ. แล้วรันชื่อคอลัมน์อัตโนมัติ
                   </div>
                 </div>
@@ -273,14 +273,14 @@ export function TimelineTabsBar({
                   setMenuOpen(false);
                   onCreateSeedBoard();
                 }}
-                className="w-full flex items-start gap-2.5 px-3 py-2 text-left hover:bg-slate-50 transition-colors border-t border-slate-100"
+                className="w-full flex items-start gap-3 px-3.5 py-2.5 text-left hover:bg-slate-50 transition-colors border-t border-slate-100"
               >
-                <Sparkles className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
+                <Sparkles className="w-5 h-5 text-amber-500 shrink-0 mt-0.5" />
                 <div>
                   <div className="font-semibold text-slate-900">
                     สร้างจากข้อมูลตั้งต้นปี 70
                   </div>
-                  <div className="text-[11px] text-slate-500">
+                  <div className="text-xs text-slate-500">
                     สร้างแท็บใหม่พร้อมข้อมูลตัวอย่างปีงบประมาณ 70
                   </div>
                 </div>
