@@ -1208,20 +1208,27 @@ export async function moveItem(input: MoveItemInput): Promise<{
     newEndMonth
   );
 
-  // Fetch destination siblings excluding moved item
-  const destSiblings = await items
+  // Unified project-level ordering so single-month and multi-month items can interleave freely
+  const destSiblingsRaw = await items
     .find(
       {
         projectId: input.targetProjectId,
-        startMonth: newStartMonth,
         _id: { $ne: input.itemId },
       },
-      { projection: { _id: 1 } }
+      { projection: { _id: 1, sortOrder: 1, startMonth: 1, endMonth: 1 } }
     )
-    .sort({ sortOrder: 1, createdAt: 1, id: 1 })
     .toArray();
 
-  const destIds = destSiblings.map((r) => r._id);
+  destSiblingsRaw.sort((a, b) => {
+    if (a.sortOrder !== b.sortOrder) return a.sortOrder - b.sortOrder;
+    const aSpan = a.endMonth > a.startMonth ? 0 : 1;
+    const bSpan = b.endMonth > b.startMonth ? 0 : 1;
+    if (aSpan !== bSpan) return aSpan - bSpan;
+    if (a.startMonth !== b.startMonth) return a.startMonth - b.startMonth;
+    return a._id.localeCompare(b._id);
+  });
+
+  const destIds = destSiblingsRaw.map((r) => r._id);
   const insertIdx =
     input.targetIndex !== undefined
       ? Math.max(0, Math.min(input.targetIndex, destIds.length))

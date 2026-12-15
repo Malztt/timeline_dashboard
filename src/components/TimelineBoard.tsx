@@ -51,7 +51,11 @@ import type {
 import { EventCardContent } from './EventCard';
 import { FloatingTitleBox } from './FloatingTitleBox';
 import { FooterNotes } from './FooterNotes';
-import { ProjectRow } from './ProjectRow';
+import {
+  ProjectRow,
+  sortProjectItemsUnified,
+  type DropIndicatorState,
+} from './ProjectRow';
 import type { ViewMode } from './Toolbar';
 import {
   PAPER_METRICS,
@@ -300,6 +304,8 @@ export function TimelineBoard({
   const [editingHeader, setEditingHeader] = useState<EditingHeaderKey>(null);
   const [headerDraft, setHeaderDraft] = useState('');
   const [activeDragItem, setActiveDragItem] = useState<TimelineItem | null>(null);
+  const [dropIndicator, setDropIndicator] = useState<DropIndicatorState | null>(null);
+  const latestDropTargetRef = useRef<DropIndicatorState | null>(null);
   const [draftLeftColWidth, setDraftLeftColWidth] = useState<number | null>(null);
   const leftColResizeRef = useRef<{
     startX: number;
@@ -921,10 +927,121 @@ export function TimelineBoard({
     });
   };
 
+  const computeDropTarget = useCallback(
+    (
+      activeItem: TimelineItem,
+      over: DragMoveEvent['over'] | DragEndEvent['over'],
+      translatedRect: { left: number; top: number; width: number; height: number } | null | undefined
+    ): DropIndicatorState | null => {
+      if (!over) return null;
+      const overId = String(over.id);
+      const cellTarget = parseCellDroppableId(overId);
+      const pointerX = translatedRect
+        ? translatedRect.left + translatedRect.width / 2
+        : null;
+      const pointerY = translatedRect
+        ? translatedRect.top + translatedRect.height / 2
+        : null;
+
+      if (cellTarget) {
+        const targetProject = projects.find((p) => p.id === cellTarget.projectId);
+        const withoutActive = sortProjectItemsUnified(
+          targetProject?.items ?? []
+        ).filter((i) => i.id !== activeItem.id);
+
+        if (withoutActive.length === 0) {
+          return {
+            projectId: cellTarget.projectId,
+            month: cellTarget.month,
+            index: 0,
+            edge: 'top',
+          };
+        }
+
+        const isNearTop = pointerY !== null && pointerY < over.rect.top + 24;
+        return {
+          projectId: cellTarget.projectId,
+          month: cellTarget.month,
+          index: isNearTop ? 0 : withoutActive.length,
+          edge: isNearTop ? 'top' : 'bottom',
+        };
+      }
+
+      const overItem = itemsById.get(overId);
+      if (!overItem) return null;
+
+      const targetProjectId = overItem.projectId;
+      const targetProject = projects.find((p) => p.id === targetProjectId);
+      const unifiedAll = sortProjectItemsUnified(targetProject?.items ?? []);
+
+      // Determine target month:
+      // - If dragging a card onto a spanning card, keep its own month if already overlapping,
+      //   or map horizontal pointer position across the spanning card's months.
+      let targetMonth = overItem.startMonth;
+      if (overItem.endMonth > overItem.startMonth) {
+        if (
+          activeItem.projectId === targetProjectId &&
+          activeItem.startMonth >= overItem.startMonth &&
+          activeItem.startMonth <= overItem.endMonth
+        ) {
+          targetMonth = activeItem.startMonth;
+        } else if (pointerX !== null && over.rect.width > 0) {
+          const spanLen = overItem.endMonth - overItem.startMonth + 1;
+          const frac = Math.max(
+            0,
+            Math.min(0.999, (pointerX - over.rect.left) / over.rect.width)
+          );
+          targetMonth = overItem.startMonth + Math.floor(frac * spanLen);
+        }
+      } else if (
+        activeItem.endMonth > activeItem.startMonth &&
+        activeItem.projectId === targetProjectId &&
+        overItem.startMonth >= activeItem.startMonth &&
+        overItem.startMonth <= activeItem.endMonth
+      ) {
+        // Dragging a spanning card vertically over a single-month card within its own span:
+        // keep the spanning card's horizontal startMonth unchanged!
+        targetMonth = activeItem.startMonth;
+      }
+
+      if (overItem.id === activeItem.id) {
+        const ownIdx = unifiedAll.findIndex((i) => i.id === activeItem.id);
+        return {
+          projectId: targetProjectId,
+          month: activeItem.startMonth,
+          index: ownIdx >= 0 ? ownIdx : 0,
+        };
+      }
+
+      const withoutActive = unifiedAll.filter((i) => i.id !== activeItem.id);
+      const overIdx = withoutActive.findIndex((i) => i.id === overItem.id);
+      if (overIdx < 0) {
+        return {
+          projectId: targetProjectId,
+          month: targetMonth,
+          index: withoutActive.length,
+        };
+      }
+
+      const overMidY = over.rect.top + over.rect.height / 2;
+      const insertAfter = pointerY !== null && pointerY >= overMidY;
+      return {
+        projectId: targetProjectId,
+        month: targetMonth,
+        index: insertAfter ? overIdx + 1 : overIdx,
+        overItemId: overItem.id,
+        position: insertAfter ? 'after' : 'before',
+      };
+    },
+    [itemsById, projects]
+  );
+
   // DnD handlers
   const handleDragStart = (event: DragStartEvent) => {
     const item = itemsById.get(String(event.active.id)) ?? null;
     setActiveDragItem(item);
+    setDropIndicator(null);
+    latestDropTargetRef.current = null;
     onLocalDragStateChange?.(true);
     if (item) {
       broadcastDragPosition(
@@ -938,21 +1055,43 @@ export function TimelineBoard({
   const handleDragMove = (event: DragMoveEvent) => {
     const item = itemsById.get(String(event.active.id));
     if (!item) return;
+    const translated = event.active.rect.current.translated;
+    const nextDrop = computeDropTarget(item, event.over, translated);
+    latestDropTargetRef.current = nextDrop;
+    setDropIndicator((prev) => {
+      if (
+        prev?.projectId === nextDrop?.projectId &&
+        prev?.month === nextDrop?.month &&
+        prev?.index === nextDrop?.index &&
+        prev?.overItemId === nextDrop?.overItemId &&
+        prev?.position === nextDrop?.position &&
+        prev?.edge === nextDrop?.edge
+      ) {
+        return prev;
+      }
+      return nextDrop;
+    });
+
     broadcastDragPosition(
       item,
-      event.active.rect.current.translated,
+      translated,
       event.over ? String(event.over.id) : null
     );
   };
 
   const handleDragCancel = () => {
     setActiveDragItem(null);
+    setDropIndicator(null);
+    latestDropTargetRef.current = null;
     onLocalDragStateChange?.(false);
     onLocalDragEnd?.();
   };
 
   const handleDragEnd = (event: DragEndEvent) => {
+    const lastIndicator = latestDropTargetRef.current;
     setActiveDragItem(null);
+    setDropIndicator(null);
+    latestDropTargetRef.current = null;
     onLocalDragStateChange?.(false);
     onLocalDragEnd?.();
     const { active, over } = event;
@@ -961,34 +1100,32 @@ export function TimelineBoard({
     const activeItem = itemsById.get(String(active.id));
     if (!activeItem) return;
 
-    const overId = String(over.id);
-    const cellTarget = parseCellDroppableId(overId);
+    const isSingleMonth = activeItem.startMonth === activeItem.endMonth;
+    const computed =
+      computeDropTarget(activeItem, over, active.rect.current.translated) ??
+      lastIndicator;
 
     let targetProjectId: string;
     let targetStartMonth: number;
     let targetIndex: number | undefined;
 
-    if (cellTarget) {
-      targetProjectId = cellTarget.projectId;
-      targetStartMonth = cellTarget.month;
-      targetIndex = undefined;
+    if (computed) {
+      targetProjectId = computed.projectId;
+      targetStartMonth = computed.month;
+      targetIndex = computed.index;
     } else {
-      const overItem = itemsById.get(overId);
-      if (!overItem) return;
-      targetProjectId = overItem.projectId;
-      targetStartMonth = overItem.startMonth;
-
-      const targetProject = projects.find((p) => p.id === targetProjectId);
-      if (targetProject) {
-        const siblings = targetProject.items
-          .filter(
-            (i) =>
-              i.startMonth === targetStartMonth &&
-              i.endMonth === targetStartMonth
-          )
-          .sort((a, b) => a.sortOrder - b.sortOrder);
-        const idx = siblings.findIndex((i) => i.id === overItem.id);
-        targetIndex = idx >= 0 ? idx : undefined;
+      const overId = String(over.id);
+      const cellTarget = parseCellDroppableId(overId);
+      if (cellTarget) {
+        targetProjectId = cellTarget.projectId;
+        targetStartMonth = cellTarget.month;
+        targetIndex = undefined;
+      } else {
+        const overItem = itemsById.get(overId);
+        if (!overItem) return;
+        targetProjectId = overItem.projectId;
+        targetStartMonth = overItem.startMonth;
+        targetIndex = undefined;
       }
     }
 
@@ -998,10 +1135,15 @@ export function TimelineBoard({
     if (
       activeItem.projectId === targetProjectId &&
       activeItem.startMonth === targetStartMonth &&
-      activeItem.endMonth === targetEndMonth &&
-      (targetIndex === undefined || targetIndex === activeItem.sortOrder)
+      activeItem.endMonth === targetEndMonth
     ) {
-      return;
+      if (targetIndex === undefined) return;
+      const targetProject = projects.find((p) => p.id === targetProjectId);
+      const unifiedAll = sortProjectItemsUnified(targetProject?.items ?? []);
+      const currentIdx = unifiedAll.findIndex((i) => i.id === activeItem.id);
+      if (currentIdx === targetIndex) {
+        return;
+      }
     }
 
     onMoveItem({
@@ -1672,6 +1814,8 @@ export function TimelineBoard({
                         freezeLeftCol={isWideScrollMode}
                         hasPageBreakBefore={hasManualBreak}
                         hasCopiedItem={hasCopiedItem}
+                        activeDragItemId={activeDragItem?.id ?? null}
+                        dropIndicator={dropIndicator}
                         onEditProject={onEditProject}
                         onDeleteProject={onDeleteProject}
                         onMoveProject={onMoveProject}

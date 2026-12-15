@@ -288,8 +288,6 @@ export function SortableEventCard({
     attributes,
     listeners,
     setNodeRef,
-    transform,
-    transition,
     isDragging,
   } = useSortable({
     id: item.id,
@@ -300,15 +298,9 @@ export function SortableEventCard({
     },
   });
 
-  const dragStyle: React.CSSProperties = {
-    transform: CSS.Transform.toString(transform),
-    transition,
-  };
-
   return (
     <div
       ref={setNodeRef}
-      style={dragStyle}
       {...(readOnly ? {} : attributes)}
       {...(readOnly ? {} : listeners)}
     >
@@ -341,24 +333,18 @@ export function SpanningEventCard({
   onCopy,
   onDelete,
 }: EventCardProps) {
-  const { attributes, listeners, setNodeRef, transform, isDragging } =
-    useDraggable({
-      id: item.id,
-      disabled: readOnly,
-      data: {
-        type: 'item',
-        item,
-      },
-    });
-
-  const dragStyle: React.CSSProperties = {
-    transform: CSS.Translate.toString(transform),
-  };
+  const { attributes, listeners, setNodeRef, isDragging } = useSortable({
+    id: item.id,
+    disabled: readOnly,
+    data: {
+      type: 'item',
+      item,
+    },
+  });
 
   return (
     <div
       ref={setNodeRef}
-      style={dragStyle}
       {...(readOnly ? {} : attributes)}
       {...(readOnly ? {} : listeners)}
     >

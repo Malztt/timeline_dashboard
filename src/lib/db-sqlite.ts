@@ -1454,13 +1454,17 @@ export function moveItem(input: MoveItemInput): {
       input.itemId
     );
 
+    // Unified project-level ordering so single-month and multi-month items can interleave freely
     const destSiblings = db
       .prepare(
         `SELECT id FROM timeline_items
-         WHERE project_id = ? AND start_month = ? AND id != ?
-         ORDER BY sort_order ASC, created_at ASC, id ASC`
+         WHERE project_id = ? AND id != ?
+         ORDER BY sort_order ASC,
+                  CASE WHEN end_month > start_month THEN 0 ELSE 1 END ASC,
+                  start_month ASC,
+                  id ASC`
       )
-      .all(input.targetProjectId, newStartMonth, input.itemId) as { id: string }[];
+      .all(input.targetProjectId, input.itemId) as { id: string }[];
 
     const destIds = destSiblings.map((r) => r.id);
     const insertIdx =
@@ -1476,16 +1480,17 @@ export function moveItem(input: MoveItemInput): {
       updateOrder.run(idx, now, id);
     });
 
-    const movedBucket =
-      oldProjectId !== input.targetProjectId || oldStartMonth !== newStartMonth;
-    if (movedBucket) {
+    if (oldProjectId !== input.targetProjectId) {
       const sourceSiblings = db
         .prepare(
           `SELECT id FROM timeline_items
-           WHERE project_id = ? AND start_month = ?
-           ORDER BY sort_order ASC, created_at ASC, id ASC`
+           WHERE project_id = ?
+           ORDER BY sort_order ASC,
+                    CASE WHEN end_month > start_month THEN 0 ELSE 1 END ASC,
+                    start_month ASC,
+                    id ASC`
         )
-        .all(oldProjectId, oldStartMonth) as { id: string }[];
+        .all(oldProjectId) as { id: string }[];
 
       sourceSiblings.forEach((row, idx) => {
         updateOrder.run(idx, now, row.id);

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { useMemo } from 'react';
 import { useDroppable } from '@dnd-kit/core';
 import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import {
@@ -29,43 +29,96 @@ import {
   makeCellDroppableId,
 } from './ui-utils';
 
-interface MonthCellProps {
+export interface DropIndicatorState {
   projectId: string;
   month: number;
-  maxMonth: number;
-  items: TimelineItem[];
-  topClearancePx: number;
+  /** Unified insertion index inside the target project's sorted items (excluding active item) */
+  index: number;
+  /** When hovering directly over a card, anchor the blue insertion bar above/below that card */
+  overItemId?: string;
+  position?: 'before' | 'after';
+  /** When hovering an empty cell or edge of a cell */
+  edge?: 'top' | 'bottom';
+}
+
+export function sortProjectItemsUnified(items: TimelineItem[]): TimelineItem[] {
+  return [...items].sort((a, b) => {
+    if (a.sortOrder !== b.sortOrder) return a.sortOrder - b.sortOrder;
+    const aSpan = a.endMonth > a.startMonth ? 0 : 1;
+    const bSpan = b.endMonth > b.startMonth ? 0 : 1;
+    if (aSpan !== bSpan) return aSpan - bSpan;
+    if (a.startMonth !== b.startMonth) return a.startMonth - b.startMonth;
+    return a.id.localeCompare(b.id);
+  });
+}
+
+interface PlacedItem {
+  item: TimelineItem;
+  startCol: number; // 1-based CSS grid column start
+  endCol: number; // 1-based inclusive month end
+  row: number; // 1-based CSS grid row
+}
+
+/**
+ * Places BOTH single-month and multi-month items onto a single unified CSS Grid.
+ * Tracks the last placed row per month so a higher-sortOrder item never jumps
+ * above a lower-sortOrder item in any overlapping month, while non-overlapping
+ * months still pack tightly from row 1.
+ */
+function packUnifiedGridItems(
+  items: TimelineItem[],
+  monthCount: number
+): { placed: PlacedItem[]; totalRows: number } {
+  const sorted = sortProjectItemsUnified(items);
+  const lastRowByMonth = new Array<number>(monthCount + 1).fill(0);
+  const placed: PlacedItem[] = [];
+  let maxRow = 0;
+
+  for (const item of sorted) {
+    const startCol = Math.min(monthCount, Math.max(1, item.startMonth));
+    const endCol = Math.min(monthCount, Math.max(startCol, item.endMonth));
+
+    let prevMax = 0;
+    for (let m = startCol; m <= endCol; m++) {
+      if (lastRowByMonth[m] > prevMax) {
+        prevMax = lastRowByMonth[m];
+      }
+    }
+    const row = prevMax + 1;
+    for (let m = startCol; m <= endCol; m++) {
+      lastRowByMonth[m] = row;
+    }
+    if (row > maxRow) maxRow = row;
+
+    placed.push({ item, startCol, endCol, row });
+  }
+
+  return { placed, totalRows: maxRow };
+}
+
+interface MonthBackdropCellProps {
+  projectId: string;
+  month: number;
   compact: boolean;
   readOnly: boolean;
   hasCopiedItem: boolean;
+  isDropTarget: boolean;
+  edgeIndicator?: 'top' | 'bottom' | null;
   onAddItem: (projectId: string, month: number) => void;
   onPasteItem?: (projectId: string, month: number) => void;
-  onEditItem: (item: TimelineItem) => void;
-  onResizeSpan: (item: TimelineItem, nextEndMonth: number) => void;
-  onUpdateItemAlign?: (item: TimelineItem, textAlign: TextAlign) => void;
-  onDuplicateItem?: (item: TimelineItem) => void;
-  onCopyItem?: (item: TimelineItem) => void;
-  onDeleteItem: (item: TimelineItem) => void;
 }
 
-const MonthCell = React.memo(function MonthCell({
+const MonthBackdropCell = React.memo(function MonthBackdropCell({
   projectId,
   month,
-  maxMonth,
-  items,
-  topClearancePx,
   compact,
   readOnly,
   hasCopiedItem,
+  isDropTarget,
+  edgeIndicator = null,
   onAddItem,
   onPasteItem,
-  onEditItem,
-  onResizeSpan,
-  onUpdateItemAlign,
-  onDuplicateItem,
-  onCopyItem,
-  onDeleteItem,
-}: MonthCellProps) {
+}: MonthBackdropCellProps) {
   const droppableId = makeCellDroppableId(projectId, month);
   const { setNodeRef, isOver } = useDroppable({
     id: droppableId,
@@ -77,107 +130,65 @@ const MonthCell = React.memo(function MonthCell({
     },
   });
 
-  const itemIds = useMemo(() => items.map((i) => i.id), [items]);
+  const dropBar = (
+    <div
+      aria-hidden="true"
+      className="no-print print:hidden pointer-events-none relative mx-1 flex items-center"
+    >
+      <span className="w-2 h-2 rounded-full bg-sky-500 ring-2 ring-white shrink-0 -ml-0.5 shadow" />
+      <span className="h-[3px] flex-1 rounded-full bg-sky-500 shadow-[0_0_6px_rgba(14,165,233,0.75)]" />
+    </div>
+  );
 
   return (
     <div
       ref={setNodeRef}
-      style={
-        topClearancePx > 0
-          ? { paddingTop: `${topClearancePx}px` }
-          : undefined
-      }
-      className={`group/cell relative flex flex-col border-r border-slate-400/70 last:border-r-0 transition-colors ${
-        compact ? 'p-[1.5px] gap-[1px] min-h-[14px]' : 'p-1 gap-1 min-h-[42px]'
+      className={`group/cell relative flex flex-col justify-between border-r border-slate-400/70 last:border-r-0 transition-colors ${
+        compact ? 'min-h-[18px]' : 'min-h-[48px]'
       } ${
-        isOver
-          ? 'bg-sky-200/75 ring-2 ring-inset ring-sky-600 z-20'
+        isOver || isDropTarget
+          ? 'bg-sky-200/55 ring-2 ring-inset ring-sky-500/80 z-[5]'
           : ''
       }`}
     >
-      <SortableContext items={itemIds} strategy={verticalListSortingStrategy}>
-        {items.map((item) => (
-          <SortableEventCard
-            key={item.id}
-            item={item}
-            compact={compact}
-            maxMonth={maxMonth}
-            readOnly={readOnly}
-            onEdit={onEditItem}
-            onResizeSpan={onResizeSpan}
-            onUpdateAlign={onUpdateItemAlign}
-            onDuplicate={onDuplicateItem}
-            onCopy={onCopyItem}
-            onDelete={onDeleteItem}
-          />
-        ))}
-      </SortableContext>
+      <div>{edgeIndicator === 'top' && <div className="pt-1">{dropBar}</div>}</div>
 
-      {!readOnly && (
-        <div
-          className={`no-print print:hidden mt-auto flex items-center gap-1 transition-opacity ${
-            hasCopiedItem
-              ? 'opacity-80 group-hover/cell:opacity-100'
-              : 'opacity-0 group-hover/cell:opacity-100 focus-within:opacity-100'
-          }`}
-        >
-          <button
-            type="button"
-            onClick={() => onAddItem(projectId, month)}
-            title={`เพิ่มกิจกรรมในเดือนที่ ${month}`}
-            className="flex-1 flex items-center justify-center gap-0.5 rounded border border-dashed border-slate-500/50 bg-white/70 hover:bg-white py-0.5 text-[10px] font-medium text-slate-600 hover:text-sky-700 transition-all"
+      <div>
+        {edgeIndicator === 'bottom' && <div className="pb-1">{dropBar}</div>}
+        {!readOnly && (
+          <div
+            className={`no-print print:hidden p-1 flex items-center gap-1 transition-opacity ${
+              hasCopiedItem
+                ? 'opacity-80 group-hover/cell:opacity-100'
+                : 'opacity-0 group-hover/cell:opacity-100 focus-within:opacity-100'
+            }`}
           >
-            <Plus className="w-2.5 h-2.5" />
-          </button>
-          {hasCopiedItem && onPasteItem && (
             <button
               type="button"
-              onClick={() => onPasteItem(projectId, month)}
-              title={`วางกล่องกิจกรรมที่คัดลอกไว้ในเดือนที่ ${month}`}
-              aria-label={`วางกล่องกิจกรรมในเดือนที่ ${month}`}
-              className="flex-1 flex items-center justify-center gap-0.5 rounded border border-sky-400 bg-sky-50 hover:bg-sky-100 py-0.5 px-1 text-[10px] font-semibold text-sky-800 transition-all"
+              onClick={() => onAddItem(projectId, month)}
+              title={`เพิ่มกิจกรรมในเดือนที่ ${month}`}
+              className="flex-1 flex items-center justify-center gap-0.5 rounded border border-dashed border-slate-500/50 bg-white/75 hover:bg-white py-0.5 text-[10px] font-medium text-slate-600 hover:text-sky-700 transition-all"
             >
-              <ClipboardPaste className="w-2.5 h-2.5" />
-              วาง
+              <Plus className="w-2.5 h-2.5" />
             </button>
-          )}
-        </div>
-      )}
+            {hasCopiedItem && onPasteItem && (
+              <button
+                type="button"
+                onClick={() => onPasteItem(projectId, month)}
+                title={`วางกล่องกิจกรรมที่คัดลอกไว้ในเดือนที่ ${month}`}
+                aria-label={`วางกล่องกิจกรรมในเดือนที่ ${month}`}
+                className="flex-1 flex items-center justify-center gap-0.5 rounded border border-sky-400 bg-sky-50 hover:bg-sky-100 py-0.5 px-1 text-[10px] font-semibold text-sky-800 transition-all"
+              >
+                <ClipboardPaste className="w-2.5 h-2.5" />
+                วาง
+              </button>
+            )}
+          </div>
+        )}
+      </div>
     </div>
   );
 });
-
-/**
- * Packs multi-month spanning items into minimal non-overlapping track rows
- * so two spanning cards in the same project never collide visually.
- */
-function packSpanningRows(items: TimelineItem[]): TimelineItem[][] {
-  const sorted = [...items].sort((a, b) => {
-    if (a.startMonth !== b.startMonth) return a.startMonth - b.startMonth;
-    if (a.sortOrder !== b.sortOrder) return a.sortOrder - b.sortOrder;
-    return b.endMonth - a.endMonth;
-  });
-
-  const rows: TimelineItem[][] = [];
-  for (const item of sorted) {
-    let placed = false;
-    for (const row of rows) {
-      const overlaps = row.some(
-        (existing) =>
-          !(item.endMonth < existing.startMonth || item.startMonth > existing.endMonth)
-      );
-      if (!overlaps) {
-        row.push(item);
-        placed = true;
-        break;
-      }
-    }
-    if (!placed) {
-      rows.push([item]);
-    }
-  }
-  return rows;
-}
 
 interface ProjectRowProps {
   project: ProjectWithItems;
@@ -193,6 +204,8 @@ interface ProjectRowProps {
   freezeLeftCol?: boolean;
   hasPageBreakBefore?: boolean;
   hasCopiedItem?: boolean;
+  activeDragItemId?: string | null;
+  dropIndicator?: DropIndicatorState | null;
   onEditProject: (project: ProjectWithItems) => void;
   onDeleteProject: (project: ProjectWithItems) => void;
   onMoveProject: (index: number, direction: -1 | 1) => void;
@@ -215,7 +228,6 @@ export const ProjectRow = React.memo(function ProjectRow({
   monthGridTemplate,
   monthCount = 12,
   leftColWidth = 15,
-  fontKey,
   index,
   totalProjects,
   compact,
@@ -223,6 +235,7 @@ export const ProjectRow = React.memo(function ProjectRow({
   freezeLeftCol = false,
   hasPageBreakBefore = false,
   hasCopiedItem = false,
+  dropIndicator = null,
   onEditProject,
   onDeleteProject,
   onMoveProject,
@@ -247,101 +260,12 @@ export const ProjectRow = React.memo(function ProjectRow({
   const contrastText = getContrastTextColor(project.color);
   const laneBg = getSwimlaneTint(project.color, 0.28);
 
-  const trackRowRefs = useRef<Array<HTMLDivElement | null>>([]);
-  const [trackHeights, setTrackHeights] = useState<number[]>([]);
+  const { placed } = useMemo(
+    () => packUnifiedGridItems(visibleItems, safeMonthCount),
+    [visibleItems, safeMonthCount]
+  );
 
-  const { spanningRows, singleByMonth, maxTrackDepthByMonth } = useMemo(() => {
-    const spanning: TimelineItem[] = [];
-    const byMonth: Record<number, TimelineItem[]> = {};
-    for (const m of monthNumbers) byMonth[m] = [];
-
-    for (const item of visibleItems) {
-      if (item.endMonth > item.startMonth) {
-        spanning.push(item);
-      } else {
-        const m = Math.min(safeMonthCount, Math.max(1, item.startMonth));
-        byMonth[m].push(item);
-      }
-    }
-
-    for (const m of monthNumbers) {
-      byMonth[m].sort((a, b) => a.sortOrder - b.sortOrder);
-    }
-
-    const packed = packSpanningRows(spanning);
-    const depthByMonth: Record<number, number> = {};
-    for (const m of monthNumbers) depthByMonth[m] = 0;
-
-    packed.forEach((rowItems, rowIdx) => {
-      for (const item of rowItems) {
-        const clampedStart = Math.min(safeMonthCount, Math.max(1, item.startMonth));
-        const clampedEnd = Math.min(safeMonthCount, Math.max(clampedStart, item.endMonth));
-        for (let m = clampedStart; m <= clampedEnd; m++) {
-          if (rowIdx + 1 > depthByMonth[m]) {
-            depthByMonth[m] = rowIdx + 1;
-          }
-        }
-      }
-    });
-
-    return {
-      spanningRows: packed,
-      singleByMonth: byMonth,
-      maxTrackDepthByMonth: depthByMonth,
-    };
-  }, [visibleItems, monthNumbers, safeMonthCount]);
-
-  // Measure actual rendered heights of floating spanning track rows
-  // so underlying month cells reserve exact top clearance with zero collision.
-  useLayoutEffect(() => {
-    if (spanningRows.length === 0) {
-      setTrackHeights((prev) => (prev.length === 0 ? prev : []));
-      return;
-    }
-
-    const measure = () => {
-      const nextHeights = spanningRows.map((_, idx) => {
-        const el = trackRowRefs.current[idx];
-        return el ? Math.ceil(el.offsetHeight) : compact ? 26 : 38;
-      });
-      setTrackHeights((prev) => {
-        if (
-          prev.length === nextHeights.length &&
-          prev.every((v, i) => Math.abs(v - nextHeights[i]) <= 1)
-        ) {
-          return prev;
-        }
-        return nextHeights;
-      });
-    };
-
-    measure();
-
-    let cancelled = false;
-    if (typeof document !== 'undefined' && document.fonts?.ready) {
-      document.fonts.ready.then(() => {
-        if (!cancelled) measure();
-      });
-    }
-
-    return () => {
-      cancelled = true;
-    };
-  }, [spanningRows, compact, monthGridTemplate, fontKey, leftColWidth]);
-
-  const fallbackTrackHeight = compact ? 28 : 40;
-  const trackGapPx = compact ? 2 : 4;
-  const overlayPadTopPx = compact ? 2 : 4;
-
-  const getMonthTopClearance = (month: number): number => {
-    const depth = maxTrackDepthByMonth[month] ?? 0;
-    if (depth === 0) return 0;
-    let total = overlayPadTopPx;
-    for (let i = 0; i < depth; i++) {
-      total += (trackHeights[i] ?? fallbackTrackHeight) + trackGapPx;
-    }
-    return total + (compact ? 2 : 4);
-  };
+  const allItemIds = useMemo(() => placed.map((p) => p.item.id), [placed]);
 
   const verticalAlign: VerticalAlign = project.verticalAlign ?? 'middle';
   const justifyClass =
@@ -350,6 +274,16 @@ export const ProjectRow = React.memo(function ProjectRow({
       : verticalAlign === 'bottom'
         ? 'justify-end'
         : 'justify-center';
+
+  const cardDropBar = (
+    <div
+      aria-hidden="true"
+      className="no-print print:hidden pointer-events-none relative my-0.5 flex items-center z-30"
+    >
+      <span className="w-2 h-2 rounded-full bg-sky-500 ring-2 ring-white shrink-0 -ml-0.5 shadow" />
+      <span className="h-[3px] flex-1 rounded-full bg-sky-500 shadow-[0_0_6px_rgba(14,165,233,0.8)]" />
+    </div>
+  );
 
   return (
     <div
@@ -518,88 +452,112 @@ export const ProjectRow = React.memo(function ProjectRow({
         )}
       </div>
 
-      {/* Uniform Month Grid Area (100 - leftColWidth%) with Floating Spanning Overlay */}
+      {/* Unified Month Grid Area: Backdrop Droppable Columns + Foreground Unified Cards Grid */}
       <div
         className="relative shrink-0"
         style={{ width: `${100 - leftColWidth}%`, backgroundColor: laneBg }}
       >
-        {/* Continuous month grid (full-height vertical borders) */}
+        {/* Background Month Columns (full-height vertical borders + drop targets + add buttons) */}
         <div
-          className="grid h-full"
+          className="absolute inset-0 grid"
           style={{ gridTemplateColumns: monthGridTemplate }}
         >
-          {monthNumbers.map((m) => (
-            <MonthCell
-              key={m}
-              projectId={project.id}
-              month={m}
-              maxMonth={safeMonthCount}
-              items={singleByMonth[m] ?? []}
-              topClearancePx={getMonthTopClearance(m)}
-              compact={compact}
-              readOnly={readOnly}
-              hasCopiedItem={hasCopiedItem}
-              onAddItem={onAddItem}
-              onPasteItem={onPasteItem}
-              onEditItem={onEditItem}
-              onResizeSpan={onResizeSpan}
-              onUpdateItemAlign={onUpdateItemAlign}
-              onDuplicateItem={onDuplicateItem}
-              onCopyItem={onCopyItem}
-              onDeleteItem={onDeleteItem}
-            />
-          ))}
+          {monthNumbers.map((m) => {
+            const isTargetCell = Boolean(
+              dropIndicator &&
+                dropIndicator.projectId === project.id &&
+                dropIndicator.month === m
+            );
+            const edgeIndicator =
+              isTargetCell && !dropIndicator?.overItemId
+                ? (dropIndicator?.edge ?? null)
+                : null;
+            return (
+              <MonthBackdropCell
+                key={m}
+                projectId={project.id}
+                month={m}
+                compact={compact}
+                readOnly={readOnly}
+                hasCopiedItem={hasCopiedItem}
+                isDropTarget={isTargetCell}
+                edgeIndicator={edgeIndicator}
+                onAddItem={onAddItem}
+                onPasteItem={onPasteItem}
+              />
+            );
+          })}
         </div>
 
-        {/* Floating Multi-Month Spanning Boxes Layer (above uniform grid) */}
-        {spanningRows.length > 0 && (
-          <div
-            className={`pointer-events-none absolute inset-x-0 top-0 z-10 ${
-              compact ? 'pt-[2px] space-y-[2px]' : 'pt-1 space-y-1'
-            }`}
+        {/* Foreground Unified Cards Grid (both single-month & multi-month share the same vertical rows!) */}
+        <div
+          className={`relative z-10 pointer-events-none grid items-start ${
+            compact
+              ? 'py-[2px] gap-y-[2px] min-h-[18px]'
+              : 'pt-1 pb-7 gap-y-1 min-h-[48px]'
+          }`}
+          style={{ gridTemplateColumns: monthGridTemplate }}
+        >
+          <SortableContext
+            items={allItemIds}
+            strategy={verticalListSortingStrategy}
           >
-            {spanningRows.map((rowItems, rowIdx) => (
-              <div
-                key={rowIdx}
-                ref={(el) => {
-                  trackRowRefs.current[rowIdx] = el;
-                }}
-                className="grid items-start"
-                style={{ gridTemplateColumns: monthGridTemplate }}
-              >
-                {rowItems.map((item) => {
-                  const clampedStart = Math.min(safeMonthCount, Math.max(1, item.startMonth));
-                  const clampedEnd = Math.min(safeMonthCount, Math.max(clampedStart, item.endMonth));
-                  return (
-                    <div
-                      key={item.id}
-                      style={{
-                        gridColumn: `${clampedStart} / ${clampedEnd + 1}`,
-                      }}
-                      className={`pointer-events-auto ${
-                        compact ? 'px-[3px]' : 'px-1.5'
-                      }`}
-                    >
-                      <SpanningEventCard
-                        item={item}
-                        compact={compact}
-                        maxMonth={safeMonthCount}
-                        readOnly={readOnly}
-                        spanning
-                        onEdit={onEditItem}
-                        onResizeSpan={onResizeSpan}
-                        onUpdateAlign={onUpdateItemAlign}
-                        onDuplicate={onDuplicateItem}
-                        onCopy={onCopyItem}
-                        onDelete={onDeleteItem}
-                      />
-                    </div>
-                  );
-                })}
-              </div>
-            ))}
-          </div>
-        )}
+            {placed.map(({ item, startCol, endCol, row }) => {
+              const isSpanning = endCol > startCol;
+              const isOverThisCard =
+                dropIndicator?.projectId === project.id &&
+                dropIndicator?.overItemId === item.id;
+              const showBefore =
+                isOverThisCard && dropIndicator?.position === 'before';
+              const showAfter =
+                isOverThisCard && dropIndicator?.position === 'after';
+
+              return (
+                <div
+                  key={item.id}
+                  style={{
+                    gridColumn: `${startCol} / ${endCol + 1}`,
+                    gridRow: row,
+                  }}
+                  className={`pointer-events-auto ${
+                    compact ? 'px-[1.5px]' : 'px-1'
+                  }`}
+                >
+                  {showBefore && cardDropBar}
+                  {isSpanning ? (
+                    <SpanningEventCard
+                      item={item}
+                      compact={compact}
+                      maxMonth={safeMonthCount}
+                      readOnly={readOnly}
+                      spanning
+                      onEdit={onEditItem}
+                      onResizeSpan={onResizeSpan}
+                      onUpdateAlign={onUpdateItemAlign}
+                      onDuplicate={onDuplicateItem}
+                      onCopy={onCopyItem}
+                      onDelete={onDeleteItem}
+                    />
+                  ) : (
+                    <SortableEventCard
+                      item={item}
+                      compact={compact}
+                      maxMonth={safeMonthCount}
+                      readOnly={readOnly}
+                      onEdit={onEditItem}
+                      onResizeSpan={onResizeSpan}
+                      onUpdateAlign={onUpdateItemAlign}
+                      onDuplicate={onDuplicateItem}
+                      onCopy={onCopyItem}
+                      onDelete={onDeleteItem}
+                    />
+                  )}
+                  {showAfter && cardDropBar}
+                </div>
+              );
+            })}
+          </SortableContext>
+        </div>
       </div>
     </div>
   );

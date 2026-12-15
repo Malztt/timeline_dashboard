@@ -30,6 +30,7 @@ import {
 } from '@/components/CreateBoardModal';
 import { ItemModal, type ItemFormPayload } from '@/components/ItemModal';
 import { ProjectModal } from '@/components/ProjectModal';
+import { sortProjectItemsUnified } from '@/components/ProjectRow';
 import {
   TimelineBoard,
   type MoveItemRequest,
@@ -121,74 +122,32 @@ function applyOptimisticMove(
       if (project.id === movedItem!.projectId) {
         return {
           ...project,
-          items: reindexSingleMonthBucket(
-            withoutMoved,
-            movedItem!.startMonth
-          ),
+          items: sortProjectItemsUnified(withoutMoved).map((item, idx) => ({
+            ...item,
+            sortOrder: idx,
+          })),
         };
       }
       return project;
     }
 
-    const isSingle = updatedItem.startMonth === updatedItem.endMonth;
-    if (!isSingle) {
-      return {
-        ...project,
-        items: [...withoutMoved, { ...updatedItem, sortOrder: 0 }],
-      };
-    }
-
-    const otherItems = withoutMoved.filter(
-      (i) =>
-        !(
-          i.startMonth === req.targetStartMonth &&
-          i.endMonth === req.targetStartMonth
-        )
-    );
-    const targetBucket = withoutMoved
-      .filter(
-        (i) =>
-          i.startMonth === req.targetStartMonth &&
-          i.endMonth === req.targetStartMonth
-      )
-      .sort((a, b) => a.sortOrder - b.sortOrder);
-
+    const orderedTarget = sortProjectItemsUnified(withoutMoved);
     const insertAt =
       req.targetIndex !== undefined
-        ? Math.max(0, Math.min(targetBucket.length, req.targetIndex))
-        : targetBucket.length;
+        ? Math.max(0, Math.min(orderedTarget.length, req.targetIndex))
+        : orderedTarget.length;
 
-    targetBucket.splice(insertAt, 0, updatedItem);
-    const reindexedTarget = targetBucket.map((item, idx) => ({
+    orderedTarget.splice(insertAt, 0, updatedItem);
+    const reindexedTarget = orderedTarget.map((item, idx) => ({
       ...item,
       sortOrder: idx,
     }));
 
-    let combined = [...otherItems, ...reindexedTarget];
-    if (
-      project.id === movedItem!.projectId &&
-      movedItem!.startMonth !== req.targetStartMonth
-    ) {
-      combined = reindexSingleMonthBucket(combined, movedItem!.startMonth);
-    }
-
     return {
       ...project,
-      items: combined,
+      items: reindexedTarget,
     };
   });
-}
-
-function reindexSingleMonthBucket(
-  items: TimelineItem[],
-  month: number
-): TimelineItem[] {
-  const bucket = items
-    .filter((i) => i.startMonth === month && i.endMonth === month)
-    .sort((a, b) => a.sortOrder - b.sortOrder)
-    .map((item, idx) => ({ ...item, sortOrder: idx }));
-  const bucketMap = new Map(bucket.map((i) => [i.id, i]));
-  return items.map((i) => bucketMap.get(i.id) ?? i);
 }
 
 export default function TimelineDashboardPage() {
