@@ -2110,7 +2110,7 @@ export default function TimelineDashboardPage() {
         } as React.CSSProperties
       }
       className={`min-h-screen bg-slate-100 print:bg-white ${
-        viewMode === 'edit' && !isPrinting ? 'min-w-fit' : ''
+        viewMode === 'edit' && !isPrinting ? 'md:min-w-fit' : ''
       }`}
     >
       {/* Dynamic @page size injection for A3 Landscape vs A4 Landscape */}

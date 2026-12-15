@@ -27,7 +27,9 @@ import {
   AlignVerticalJustifyStart,
   ArrowDown,
   ArrowUp,
+  LayoutGrid,
   Scissors,
+  Table2,
   X,
 } from 'lucide-react';
 import {
@@ -51,6 +53,7 @@ import type {
 import { EventCardContent } from './EventCard';
 import { FloatingTitleBox } from './FloatingTitleBox';
 import { FooterNotes } from './FooterNotes';
+import { MobileTimelineView } from './MobileTimelineView';
 import {
   ProjectRow,
   sortProjectItemsUnified,
@@ -306,6 +309,7 @@ export function TimelineBoard({
   const [activeDragItem, setActiveDragItem] = useState<TimelineItem | null>(null);
   const [dropIndicator, setDropIndicator] = useState<DropIndicatorState | null>(null);
   const latestDropTargetRef = useRef<DropIndicatorState | null>(null);
+  const [mobileLayout, setMobileLayout] = useState<'cards' | 'table'>('cards');
   const [draftLeftColWidth, setDraftLeftColWidth] = useState<number | null>(null);
   const leftColResizeRef = useRef<{
     startX: number;
@@ -1726,15 +1730,64 @@ export function TimelineBoard({
   // Interactive Edit Mode with Drag & Drop + Inline Manual Page Break Bars
   // =========================================================================
   return (
-    <div className="a3-print-outer p-3 sm:p-4">
+    <div className="a3-print-outer p-2 sm:p-4">
+      {/* Mobile-only Layout Switcher (Cards vs 12-Month Table) */}
+      <div className="md:hidden ui-chrome-font no-print print:hidden mb-3 flex items-center justify-between gap-2 px-1">
+        <div className="inline-flex rounded-lg bg-white p-1 border border-slate-200 shadow-2xs w-full">
+          <button
+            type="button"
+            onClick={() => setMobileLayout('cards')}
+            className={`flex-1 inline-flex items-center justify-center gap-1.5 rounded-md py-1.5 text-xs font-semibold transition-colors ${
+              mobileLayout === 'cards'
+                ? 'bg-sky-600 text-white shadow-2xs'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            <LayoutGrid className="w-3.5 h-3.5" />
+            มุมมองการ์ด (มือถือ)
+          </button>
+          <button
+            type="button"
+            onClick={() => setMobileLayout('table')}
+            className={`flex-1 inline-flex items-center justify-center gap-1.5 rounded-md py-1.5 text-xs font-semibold transition-colors ${
+              mobileLayout === 'table'
+                ? 'bg-sky-600 text-white shadow-2xs'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            <Table2 className="w-3.5 h-3.5" />
+            มุมมองตาราง 12 เดือน
+          </button>
+        </div>
+      </div>
+
+      {/* Mobile Card View (< md when mobileLayout === 'cards') */}
+      {mobileLayout === 'cards' && (
+        <div className="md:hidden">
+          <MobileTimelineView
+            board={board}
+            filteredProjects={filteredProjects}
+            allProjects={projects}
+          />
+        </div>
+      )}
+
+      {/* Desktop/Tablet 12-Month Table (always shown on md+, or on mobile when mobileLayout === 'table') */}
       <div
-        style={
-          isWideScrollMode ? { width: scrollCanvasWidthCss } : undefined
-        }
-        className={`a3-print-sheet mx-auto shadow-md rounded-md overflow-visible bg-white ${
-          isWideScrollMode ? '' : 'min-w-[1280px] max-w-full'
+        className={`${
+          mobileLayout === 'cards'
+            ? 'hidden md:block'
+            : 'block overflow-x-auto md:overflow-visible'
         }`}
       >
+        <div
+          style={
+            isWideScrollMode ? { width: scrollCanvasWidthCss } : undefined
+          }
+          className={`a3-print-sheet mx-auto shadow-md rounded-md overflow-visible bg-white ${
+            isWideScrollMode ? '' : 'min-w-[1280px] max-w-full'
+          }`}
+        >
         <div className="a3-print-scaler">
           <DndContext
             sensors={sensors}
@@ -1905,6 +1958,7 @@ export function TimelineBoard({
               ) : null}
             </DragOverlay>
           </DndContext>
+          </div>
         </div>
       </div>
     </div>

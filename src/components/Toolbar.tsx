@@ -10,6 +10,7 @@ import {
   FileText,
   Filter,
   Loader2,
+  MoreHorizontal,
   Plus,
   Printer,
   Redo2,
@@ -45,7 +46,7 @@ import type {
 
 export type ViewMode = 'edit' | 'preview';
 
-type OpenPopover = null | 'search' | 'view' | 'page' | 'data';
+type OpenPopover = null | 'search' | 'view' | 'page' | 'data' | 'more';
 
 const FONT_SCALE_OPTIONS = Array.from(
   {
@@ -223,39 +224,41 @@ export function Toolbar({
       {/* Single Clean Action Bar */}
       <div
         ref={menusContainerRef}
-        className="max-w-[2200px] mx-auto px-4 sm:px-5 py-2.5 flex flex-wrap items-center justify-between gap-3"
+        className="max-w-[2200px] mx-auto px-2.5 sm:px-5 py-2 flex items-center justify-between gap-2"
       >
         {/* Left: Mode Switch + Sync Status */}
-        <div className="flex flex-wrap items-center gap-2.5">
-          <div className="inline-flex rounded-lg bg-slate-100 p-1 border border-slate-200">
+        <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0">
+          <div className="inline-flex rounded-lg bg-slate-100 p-0.5 sm:p-1 border border-slate-200 shrink-0">
             <button
               type="button"
               onClick={() => onChangeViewMode('edit')}
-              className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-md text-sm font-semibold transition-all ${
+              className={`inline-flex items-center gap-1.5 px-2.5 sm:px-3.5 py-1.5 rounded-md text-xs sm:text-sm font-semibold transition-all ${
                 viewMode === 'edit'
                   ? 'bg-white text-slate-900 shadow-xs'
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
               <Edit3 className="w-4 h-4" />
-              แก้ไขตาราง
+              <span className="hidden sm:inline">แก้ไขตาราง</span>
+              <span className="sm:hidden">แก้ไข</span>
             </button>
             <button
               type="button"
               onClick={() => onChangeViewMode('preview')}
-              className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-md text-sm font-semibold transition-all ${
+              className={`inline-flex items-center gap-1.5 px-2.5 sm:px-3.5 py-1.5 rounded-md text-xs sm:text-sm font-semibold transition-all ${
                 viewMode === 'preview'
                   ? 'bg-sky-600 text-white shadow-xs'
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
               <FileText className="w-4 h-4" />
-              พรีวิวพิมพ์
+              <span className="hidden sm:inline">พรีวิวพิมพ์</span>
+              <span className="sm:hidden">พรีวิว</span>
             </button>
           </div>
 
           {viewMode === 'preview' && (
-            <div className="flex items-center gap-2">
+            <div className="hidden md:flex items-center gap-2">
               <span
                 data-preview-status-badge="true"
                 className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-bold border ${
@@ -285,10 +288,10 @@ export function Toolbar({
             </div>
           )}
 
-          {/* Sync Status Pill */}
+          {/* Sync Status Pill (hidden on very small phones to save space) */}
           {syncMode === 'pusher' ? (
             <span
-              className="inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-800"
+              className="hidden sm:inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-xs font-semibold text-emerald-800 shrink-0"
               title={
                 onlineUsers.length > 0
                   ? `ซิงก์แบบเรียลไทม์ (Live) · ออนไลน์ ${onlineUsers.length} คน: ${onlineUsers.map((u) => u.name).join(', ')}`
@@ -317,25 +320,25 @@ export function Toolbar({
             </span>
           ) : syncMode === 'connecting' ? (
             <span
-              className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-600"
+              className="hidden sm:inline-flex items-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-slate-600 shrink-0"
               title="กำลังเชื่อมต่อระบบซิงก์เรียลไทม์..."
             >
               <span className="inline-block h-2 w-2 rounded-full bg-amber-400 animate-pulse" />
-              กำลังเชื่อมต่อ...
+              <span className="hidden lg:inline">กำลังเชื่อมต่อ...</span>
             </span>
           ) : (
             <span
-              className="inline-flex items-center gap-2 rounded-full border border-sky-200 bg-sky-50 px-3 py-1.5 text-xs font-semibold text-sky-800"
+              className="hidden sm:inline-flex items-center gap-2 rounded-full border border-sky-200 bg-sky-50 px-2.5 py-1.5 text-xs font-semibold text-sky-800 shrink-0"
               title="ซิงก์ข้อมูลอัตโนมัติทุก 2.5 วินาที"
             >
               <span className="inline-block h-2 w-2 rounded-full bg-sky-500" />
-              Auto-sync
+              <span className="hidden lg:inline">Auto-sync</span>
             </span>
           )}
         </div>
 
         {/* Right: Clear Grouped Menus + Primary Export/Print Actions */}
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
           {/* 0. Undo / Redo */}
           {(onUndo || onRedo) && (
             <div className="inline-flex items-center rounded-lg border border-slate-300 bg-white overflow-hidden">
@@ -387,7 +390,7 @@ export function Toolbar({
             </button>
 
             {openPopover === 'search' && (
-              <div className="absolute right-0 top-full mt-2 z-50 w-80 sm:w-96 rounded-xl border border-slate-200 bg-white shadow-xl p-3.5 space-y-3">
+              <div className="fixed sm:absolute left-2.5 right-2.5 sm:left-auto sm:right-0 top-[96px] sm:top-full sm:mt-2 z-50 sm:w-96 rounded-xl border border-slate-200 bg-white shadow-xl p-3.5 space-y-3">
                 <div className="text-xs font-bold text-slate-500 uppercase tracking-wide">
                   ค้นหา &amp; กรองโครงการ
                 </div>
@@ -450,14 +453,15 @@ export function Toolbar({
           <button
             type="button"
             onClick={onAddProject}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-sky-200 bg-sky-50 hover:bg-sky-100 px-3.5 py-2 text-sm font-semibold text-sky-800 transition-colors"
+            title="เพิ่มโครงการใหม่"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-sky-200 bg-sky-50 hover:bg-sky-100 px-2.5 sm:px-3.5 py-2 text-xs sm:text-sm font-semibold text-sky-800 transition-colors"
           >
             <Plus className="w-4 h-4" />
-            เพิ่มโครงการ
+            <span className="hidden md:inline">เพิ่มโครงการ</span>
           </button>
 
-          {/* 2. View & Font Settings Popover */}
-          <div className="relative">
+          {/* 2. View & Font Settings Popover (shown on lg+) */}
+          <div className="relative hidden lg:block">
             <button
               type="button"
               onClick={() => togglePopover('view')}
@@ -702,8 +706,8 @@ export function Toolbar({
             )}
           </div>
 
-          {/* 3. Page Setup Popover */}
-          <div className="relative">
+          {/* 3. Page Setup Popover (shown on lg+) */}
+          <div className="relative hidden lg:block">
             <button
               type="button"
               onClick={() => togglePopover('page')}
@@ -801,8 +805,8 @@ export function Toolbar({
             )}
           </div>
 
-          {/* 4. Excel & Data Popover */}
-          <div className="relative">
+          {/* 4. Excel & Data Popover (shown on lg+) */}
+          <div className="relative hidden lg:block">
             <button
               type="button"
               onClick={() => togglePopover('data')}
@@ -885,37 +889,266 @@ export function Toolbar({
             )}
           </div>
 
-          {/* 5. Direct Download PDF Button */}
+          {/* 5. Direct Download PDF Button (shown on md+) */}
           <button
             type="button"
             disabled={exportingPdf}
             onClick={onExportPdf}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 disabled:opacity-60 px-4 py-2 text-sm font-bold text-white shadow-sm transition-colors"
+            className="hidden md:inline-flex items-center gap-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 disabled:opacity-60 px-3 xl:px-4 py-2 text-xs xl:text-sm font-bold text-white shadow-sm transition-colors"
             title={`ดาวน์โหลดไฟล์ PDF ขนาด ${paperLabel} แนวนอนทันที`}
           >
             {exportingPdf ? (
               <>
                 <Loader2 className="w-4 h-4 animate-spin" />
-                กำลังสร้าง PDF...
+                <span className="hidden xl:inline">กำลังสร้าง PDF...</span>
               </>
             ) : (
               <>
                 <FileDown className="w-4 h-4" />
-                PDF ({paperLabel})
+                <span>PDF</span>
+                <span className="hidden xl:inline">({paperLabel})</span>
               </>
             )}
           </button>
 
-          {/* 6. Direct Print Button */}
+          {/* 6. Direct Print Button (shown on md+) */}
           <button
             type="button"
             onClick={onPrint}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 px-3.5 py-2 text-sm font-bold text-white shadow-sm transition-colors"
+            className="hidden md:inline-flex items-center gap-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 px-3 xl:px-3.5 py-2 text-xs xl:text-sm font-bold text-white shadow-sm transition-colors"
             title={`สั่งพิมพ์กระดาษ ${paperLabel} แนวนอน`}
           >
             <Printer className="w-4 h-4" />
-            พิมพ์ ({paperLabel})
+            <span>พิมพ์</span>
+            <span className="hidden xl:inline">({paperLabel})</span>
           </button>
+
+          {/* Compact More Menu (shown on < lg screens so Toolbar stays 1 clean row!) */}
+          <div className="relative lg:hidden">
+            <button
+              type="button"
+              onClick={() => togglePopover('more')}
+              aria-expanded={openPopover === 'more'}
+              aria-label="เมนูเพิ่มเติม"
+              title="ตั้งค่ามุมมอง กระดาษ Excel พิมพ์ และ PDF"
+              className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-2 text-sm font-semibold transition-colors ${
+                openPopover === 'more'
+                  ? 'border-sky-400 bg-sky-50 text-sky-900'
+                  : 'border-slate-300 bg-white hover:bg-slate-50 text-slate-700'
+              }`}
+            >
+              <MoreHorizontal className="w-4 h-4" />
+            </button>
+
+            {openPopover === 'more' && (
+              <div className="fixed sm:absolute left-2.5 right-2.5 sm:left-auto sm:right-0 top-[96px] sm:top-full sm:mt-2 z-50 sm:w-80 max-h-[75vh] overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-xl p-3.5 space-y-3.5 text-sm">
+                {/* Quick Export & Print on Mobile (< md) */}
+                <div className="grid grid-cols-2 gap-2 md:hidden">
+                  <button
+                    type="button"
+                    disabled={exportingPdf}
+                    onClick={() => {
+                      setOpenPopover(null);
+                      onExportPdf();
+                    }}
+                    className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 disabled:opacity-60 px-3 py-2 text-xs font-bold text-white"
+                  >
+                    {exportingPdf ? (
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                    ) : (
+                      <FileDown className="w-4 h-4" />
+                    )}
+                    PDF ({paperLabel})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOpenPopover(null);
+                      onPrint();
+                    }}
+                    className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 px-3 py-2 text-xs font-bold text-white"
+                  >
+                    <Printer className="w-4 h-4" />
+                    พิมพ์ ({paperLabel})
+                  </button>
+                </div>
+
+                {/* Paper & Layout */}
+                <div className="space-y-2">
+                  <div className="text-xs font-bold text-slate-500 uppercase tracking-wide">
+                    กระดาษ &amp; การจัดหน้า
+                  </div>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => onChangePaperSize('a3')}
+                      className={`rounded-lg border px-2.5 py-1.5 text-xs font-semibold ${
+                        paperSize === 'a3'
+                          ? 'border-sky-500 bg-sky-50 text-sky-900'
+                          : 'border-slate-200 text-slate-700'
+                      }`}
+                    >
+                      A3 แนวนอน
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onChangePaperSize('a4')}
+                      className={`rounded-lg border px-2.5 py-1.5 text-xs font-semibold ${
+                        paperSize === 'a4'
+                          ? 'border-sky-500 bg-sky-50 text-sky-900'
+                          : 'border-slate-200 text-slate-700'
+                      }`}
+                    >
+                      A4 แนวนอน
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onChangePrintLayoutMode('fit1')}
+                      className={`rounded-lg border px-2.5 py-1.5 text-xs font-semibold ${
+                        printLayoutMode === 'fit1'
+                          ? 'border-emerald-500 bg-emerald-50 text-emerald-900'
+                          : 'border-slate-200 text-slate-700'
+                      }`}
+                    >
+                      พอดี 1 แผ่น
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onChangePrintLayoutMode('multipage')}
+                      className={`rounded-lg border px-2.5 py-1.5 text-xs font-semibold ${
+                        printLayoutMode === 'multipage'
+                          ? 'border-sky-500 bg-sky-50 text-sky-900'
+                          : 'border-slate-200 text-slate-700'
+                      }`}
+                    >
+                      แยกหลายแผ่น
+                    </button>
+                  </div>
+                </div>
+
+                {/* View & Font */}
+                <div className="border-t border-slate-100 pt-3 space-y-2.5">
+                  <div className="text-xs font-bold text-slate-500 uppercase tracking-wide">
+                    มุมมอง &amp; ฟอนต์
+                  </div>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => onChangeBoardWidthMode('scroll')}
+                      className={`rounded-lg border px-2.5 py-1.5 text-xs font-semibold ${
+                        boardWidthMode === 'scroll'
+                          ? 'border-sky-500 bg-sky-50 text-sky-900'
+                          : 'border-slate-200 text-slate-700'
+                      }`}
+                    >
+                      ขยายกว้าง
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onChangeBoardWidthMode('fit')}
+                      className={`rounded-lg border px-2.5 py-1.5 text-xs font-semibold ${
+                        boardWidthMode === 'fit'
+                          ? 'border-sky-500 bg-sky-50 text-sky-900'
+                          : 'border-slate-200 text-slate-700'
+                      }`}
+                    >
+                      พอดีหน้าจอ
+                    </button>
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-medium text-slate-600">แบบฟอนต์</span>
+                    <select
+                      value={normalizedFontId}
+                      onChange={(e) =>
+                        onChangeFontFamily(e.target.value as BoardFontId)
+                      }
+                      className="rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs font-medium text-slate-800"
+                    >
+                      {BOARD_FONT_OPTIONS.map((opt) => (
+                        <option key={opt.id} value={opt.id}>
+                          {opt.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-medium text-slate-600">ขนาดข้อความ</span>
+                    <div className="inline-flex items-center rounded-lg border border-slate-300 bg-white overflow-hidden">
+                      <button
+                        type="button"
+                        disabled={normalizedFontScale <= MIN_BOARD_FONT_SCALE}
+                        onClick={() =>
+                          onChangeFontScale(
+                            Math.max(
+                              MIN_BOARD_FONT_SCALE,
+                              normalizedFontScale - BOARD_FONT_SCALE_STEP
+                            )
+                          )
+                        }
+                        className="px-2 py-1 text-xs font-bold text-slate-700 hover:bg-slate-100 disabled:opacity-40 border-r border-slate-200"
+                      >
+                        A-
+                      </button>
+                      <span className="px-2 py-1 text-xs font-semibold text-slate-800">
+                        {normalizedFontScale}%
+                      </span>
+                      <button
+                        type="button"
+                        disabled={normalizedFontScale >= MAX_BOARD_FONT_SCALE}
+                        onClick={() =>
+                          onChangeFontScale(
+                            Math.min(
+                              MAX_BOARD_FONT_SCALE,
+                              normalizedFontScale + BOARD_FONT_SCALE_STEP
+                            )
+                          )
+                        }
+                        className="px-2 py-1 text-xs font-bold text-slate-700 hover:bg-slate-100 disabled:opacity-40 border-l border-slate-200"
+                      >
+                        A+
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Excel & Reset */}
+                <div className="border-t border-slate-100 pt-2.5 space-y-1">
+                  <a
+                    href={`/api/export-excel?paper=${paperSize}&boardId=${encodeURIComponent(activeBoardId)}`}
+                    download={`Timeline-Dashboard-${paperLabel}.xlsx`}
+                    onClick={() => setOpenPopover(null)}
+                    className="w-full flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs font-semibold text-slate-800 hover:bg-emerald-50"
+                  >
+                    <Download className="w-4 h-4 text-emerald-600" />
+                    ส่งออก Excel ({paperLabel})
+                  </a>
+                  <button
+                    type="button"
+                    disabled={importing}
+                    onClick={() => {
+                      setOpenPopover(null);
+                      fileInputRef.current?.click();
+                    }}
+                    className="w-full flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-60"
+                  >
+                    <Upload className="w-4 h-4 text-sky-600" />
+                    {importing ? 'กำลังนำเข้า...' : 'นำเข้า Excel (.xlsx)'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOpenPopover(null);
+                      onRequestReset();
+                    }}
+                    className="w-full flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-50"
+                  >
+                    <RotateCcw className="w-4 h-4 text-rose-600" />
+                    รีเซ็ตข้อมูลปี 70
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
         </div>
       </div>
 

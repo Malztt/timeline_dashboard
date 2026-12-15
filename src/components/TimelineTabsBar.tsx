@@ -76,19 +76,19 @@ export function TimelineTabsBar({
 
   return (
     <div className="no-print print:hidden ui-chrome-font relative z-40 w-full shrink-0 bg-slate-100 border-b border-slate-200">
-      <div className="max-w-[2200px] mx-auto px-4 sm:px-5 pt-2 flex items-end gap-1.5">
-        <div className="flex items-center gap-2 pb-1.5 pr-3 mr-1 border-r border-slate-300 shrink-0">
+      <div className="max-w-[2200px] mx-auto px-2.5 sm:px-5 pt-1.5 sm:pt-2 flex items-end gap-1 sm:gap-1.5">
+        <div className="flex items-center gap-1.5 pb-1.5 pr-2 sm:pr-3 mr-0.5 sm:mr-1 border-r border-slate-300 shrink-0">
           <button
             type="button"
             disabled={busy}
             onClick={onGoHome}
             data-go-home="true"
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white hover:bg-sky-50 hover:border-sky-300 hover:text-sky-800 disabled:opacity-50 px-3.5 py-1.5 text-sm font-semibold text-slate-700 shadow-2xs transition-colors"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white hover:bg-sky-50 hover:border-sky-300 hover:text-sky-800 disabled:opacity-50 px-2.5 sm:px-3.5 py-1.5 text-xs sm:text-sm font-semibold text-slate-700 shadow-2xs transition-colors"
             title="กลับไปหน้าหลักเลือก Timeline"
           >
             <ArrowLeft className="w-4 h-4" />
-            <Home className="w-4 h-4" />
-            หน้าหลัก
+            <Home className="w-4 h-4 hidden sm:inline" />
+            <span className="hidden sm:inline">หน้าหลัก</span>
           </button>
         </div>
 
@@ -214,20 +214,20 @@ export function TimelineTabsBar({
         </div>
 
         {/* Add New Timeline Button + Popover Menu */}
-        <div ref={menuRef} className="relative pb-1.5 ml-1.5 shrink-0">
+        <div ref={menuRef} className="relative pb-1.5 ml-1 sm:ml-1.5 shrink-0">
           <button
             type="button"
             disabled={busy}
             onClick={() => setMenuOpen((prev) => !prev)}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white hover:bg-sky-50 hover:border-sky-300 hover:text-sky-800 disabled:opacity-50 px-3.5 py-1.5 text-sm font-semibold text-slate-700 shadow-2xs transition-colors"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white hover:bg-sky-50 hover:border-sky-300 hover:text-sky-800 disabled:opacity-50 px-2.5 sm:px-3.5 py-1.5 text-xs sm:text-sm font-semibold text-slate-700 shadow-2xs transition-colors"
             title="สร้างหน้า Timeline ใหม่ หรือคัดลอกจากหน้าเดิม"
           >
             <Plus className="w-4 h-4" />
-            สร้างหน้าใหม่
+            <span className="hidden sm:inline">สร้างหน้าใหม่</span>
           </button>
 
           {menuOpen && (
-            <div className="absolute left-0 top-full mt-1.5 z-50 w-72 rounded-xl border border-slate-200 bg-white shadow-xl py-1.5 text-sm">
+            <div className="absolute right-0 sm:left-0 sm:right-auto top-full mt-1.5 z-50 w-72 rounded-xl border border-slate-200 bg-white shadow-xl py-1.5 text-sm">
               {activeBoard && (
                 <button
                   type="button"
