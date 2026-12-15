@@ -46,6 +46,7 @@ import {
   normalizeLeftColWidth,
 } from '@/lib/fonts';
 import { MAX_BOARD_MONTHS, MIN_BOARD_MONTHS } from '@/lib/thai-months';
+import { hashPasscode, verifyPasscode } from '@/lib/lock';
 
 interface BoardSettingsDoc {
   _id: string;
@@ -62,6 +63,7 @@ interface BoardSettingsDoc {
   fontScale?: number;
   projectFontScale?: number;
   leftColWidth?: number;
+  lockHash?: string | null;
   updatedAt: string;
 }
 
@@ -213,6 +215,7 @@ function mapBoardDoc(doc: BoardSettingsDoc): BoardSettings {
     fontScale: normalizeBoardFontScale(doc.fontScale),
     projectFontScale: normalizeBoardFontScale(doc.projectFontScale),
     leftColWidth: normalizeLeftColWidth(doc.leftColWidth),
+    isLocked: Boolean(doc.lockHash),
     updatedAt: doc.updatedAt,
   };
 }
@@ -279,6 +282,7 @@ async function buildBoardSummaries(
     itemCount: itemCountByBoard.get(doc._id) ?? 0,
     previewColors: previewColorsByBoard.get(doc._id) ?? [],
     monthRange: formatMonthRange(doc.months),
+    isLocked: Boolean(doc.lockHash),
   }));
 }
 
@@ -1370,6 +1374,52 @@ export async function touchBoardUpdatedAt(boardId?: string): Promise<string> {
   return now;
 }
 
+export async function lockBoard(
+  boardId: string,
+  passcode: string
+): Promise<BoardSettings> {
+  const { boardSettings } = await ensureReady();
+  const id = resolveBoardId(boardId);
+  const existing = await boardSettings.findOne({ _id: id });
+  if (!existing) {
+    throw new ApiError(404, 'Board not found', `No timeline board found with id "${id}".`);
+  }
+  if (existing.lockHash) {
+    throw new ApiError(409, 'Already locked', 'หน้า Timeline นี้ถูกล็อกอยู่แล้ว');
+  }
+  const now = new Date().toISOString();
+  const hashed = hashPasscode(passcode);
+  await boardSettings.updateOne(
+    { _id: id },
+    { $set: { lockHash: hashed, updatedAt: now } }
+  );
+  return mapBoardDoc({ ...existing, lockHash: hashed, updatedAt: now });
+}
+
+export async function unlockBoard(
+  boardId: string,
+  passcode: string
+): Promise<BoardSettings> {
+  const { boardSettings } = await ensureReady();
+  const id = resolveBoardId(boardId);
+  const existing = await boardSettings.findOne({ _id: id });
+  if (!existing) {
+    throw new ApiError(404, 'Board not found', `No timeline board found with id "${id}".`);
+  }
+  if (!existing.lockHash) {
+    return mapBoardDoc(existing);
+  }
+  if (!verifyPasscode(passcode, existing.lockHash)) {
+    throw new ApiError(403, 'Invalid passcode', 'รหัสผ่านไม่ถูกต้อง กรุณาลองใหม่อีกครั้ง');
+  }
+  const now = new Date().toISOString();
+  await boardSettings.updateOne(
+    { _id: id },
+    { $set: { lockHash: null, updatedAt: now } }
+  );
+  return mapBoardDoc({ ...existing, lockHash: null, updatedAt: now });
+}
+
 export async function checkMongoHealth(): Promise<StorageHealth> {
   const { db, dbName } = await getRawCollections();
   await db.command({ ping: 1 });
@@ -1385,6 +1435,8 @@ export const mongoRepository: TimelineRepository = {
   createBoard,
   renameBoard,
   deleteBoard,
+  lockBoard,
+  unlockBoard,
   getBoardResponse,
   getBoardVersion,
   touchBoardUpdatedAt,

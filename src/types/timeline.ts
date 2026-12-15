@@ -44,6 +44,7 @@ export interface BoardSummary {
   itemCount: number;
   previewColors: string[];
   monthRange: string;
+  isLocked?: boolean;
 }
 
 export interface BoardSettings {
@@ -60,6 +61,7 @@ export interface BoardSettings {
   fontScale: number; // 75..150, default 100
   projectFontScale: number; // 75..150, default 100 (leftmost Timeline column)
   leftColWidth: number; // 10..30 (% of board width), default 15
+  isLocked?: boolean;
   updatedAt: string;
 }
 

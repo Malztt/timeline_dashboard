@@ -49,6 +49,7 @@ import {
   normalizeLeftColWidth,
 } from '@/lib/fonts';
 import { MAX_BOARD_MONTHS, MIN_BOARD_MONTHS } from '@/lib/thai-months';
+import { hashPasscode, verifyPasscode } from '@/lib/lock';
 
 interface BoardRow {
   id: string;
@@ -65,6 +66,7 @@ interface BoardRow {
   font_scale: number | null;
   project_font_scale: number | null;
   left_col_width: number | null;
+  lock_hash?: string | null;
   updated_at: string;
 }
 
@@ -113,7 +115,7 @@ interface TimelineItemRow {
 const DATA_DIR = path.join(process.cwd(), 'data');
 const DB_PATH = path.join(DATA_DIR, 'timeline.db');
 
-const SCHEMA_VERSION = 2;
+const SCHEMA_VERSION = 3;
 
 const globalForDb = globalThis as unknown as {
   __timelineDb?: Database.Database;
@@ -162,6 +164,7 @@ function mapBoardRow(row: BoardRow): BoardSettings {
     fontScale: normalizeBoardFontScale(row.font_scale),
     projectFontScale: normalizeBoardFontScale(row.project_font_scale),
     leftColWidth: normalizeLeftColWidth(row.left_col_width),
+    isLocked: Boolean(row.lock_hash),
     updatedAt: row.updated_at,
   };
 }
@@ -245,6 +248,7 @@ function buildBoardSummaries(
     itemCount: itemCountByBoard.get(row.id) ?? 0,
     previewColors: previewColorsByBoard.get(row.id) ?? [],
     monthRange: formatMonthRange(parseMonthsJson(row.months_json)),
+    isLocked: Boolean(row.lock_hash),
   }));
 }
 
@@ -299,6 +303,7 @@ function initSchema(db: Database.Database): void {
       font_scale INTEGER NOT NULL DEFAULT ${DEFAULT_BOARD_FONT_SCALE},
       project_font_scale INTEGER NOT NULL DEFAULT ${DEFAULT_BOARD_FONT_SCALE},
       left_col_width REAL NOT NULL DEFAULT ${DEFAULT_LEFT_COL_WIDTH},
+      lock_hash TEXT,
       updated_at TEXT NOT NULL
     );
 
@@ -362,6 +367,9 @@ function initSchema(db: Database.Database): void {
     db.exec(
       `ALTER TABLE boards ADD COLUMN left_col_width REAL NOT NULL DEFAULT ${DEFAULT_LEFT_COL_WIDTH}`
     );
+  }
+  if (!boardColumns.some((col) => col.name === 'lock_hash')) {
+    db.exec(`ALTER TABLE boards ADD COLUMN lock_hash TEXT`);
   }
 
   // Safe auto-migration: add board_id & vertical_align columns to projects if missing
@@ -1554,6 +1562,57 @@ export function touchBoardUpdatedAt(boardId?: string): string {
   return now;
 }
 
+export function lockBoard(boardId: string, passcode: string): BoardSettings {
+  const db = getDb();
+  const id = resolveBoardId(boardId);
+  const row = db
+    .prepare('SELECT * FROM boards WHERE id = ?')
+    .get(id) as BoardRow | undefined;
+  if (!row) {
+    throw new ApiError(404, 'Board not found', `No timeline board found with id "${id}".`);
+  }
+  if (row.lock_hash) {
+    throw new ApiError(409, 'Already locked', 'หน้า Timeline นี้ถูกล็อกอยู่แล้ว');
+  }
+  const now = new Date().toISOString();
+  const hashed = hashPasscode(passcode);
+  db.prepare('UPDATE boards SET lock_hash = ?, updated_at = ? WHERE id = ?').run(
+    hashed,
+    now,
+    id
+  );
+  const updated = db
+    .prepare('SELECT * FROM boards WHERE id = ?')
+    .get(id) as BoardRow;
+  return mapBoardRow(updated);
+}
+
+export function unlockBoard(boardId: string, passcode: string): BoardSettings {
+  const db = getDb();
+  const id = resolveBoardId(boardId);
+  const row = db
+    .prepare('SELECT * FROM boards WHERE id = ?')
+    .get(id) as BoardRow | undefined;
+  if (!row) {
+    throw new ApiError(404, 'Board not found', `No timeline board found with id "${id}".`);
+  }
+  if (!row.lock_hash) {
+    return mapBoardRow(row);
+  }
+  if (!verifyPasscode(passcode, row.lock_hash)) {
+    throw new ApiError(403, 'Invalid passcode', 'รหัสผ่านไม่ถูกต้อง กรุณาลองใหม่อีกครั้ง');
+  }
+  const now = new Date().toISOString();
+  db.prepare('UPDATE boards SET lock_hash = NULL, updated_at = ? WHERE id = ?').run(
+    now,
+    id
+  );
+  const updated = db
+    .prepare('SELECT * FROM boards WHERE id = ?')
+    .get(id) as BoardRow;
+  return mapBoardRow(updated);
+}
+
 export function checkSqliteHealth(): StorageHealth {
   const db = getDb();
   db.prepare('SELECT 1').get();
@@ -1569,6 +1628,8 @@ export const sqliteRepository: TimelineRepository = {
   createBoard: async (input) => createBoard(input),
   renameBoard: async (boardId, tabName) => renameBoard(boardId, tabName),
   deleteBoard: async (boardId) => deleteBoard(boardId),
+  lockBoard: async (boardId, passcode) => lockBoard(boardId, passcode),
+  unlockBoard: async (boardId, passcode) => unlockBoard(boardId, passcode),
   getBoardResponse: async (boardId) => getBoardResponse(boardId),
   getBoardVersion: async (boardId) => getBoardVersion(boardId),
   touchBoardUpdatedAt: async (boardId) => touchBoardUpdatedAt(boardId),

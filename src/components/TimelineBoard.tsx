@@ -339,8 +339,9 @@ export function TimelineBoard({
   const [sheetHeights, setSheetHeights] = useState<number[]>([]);
 
   const isPreview = viewMode === 'preview';
+  const isLocked = Boolean(board.isLocked);
   const compact = isPreview || isPrinting;
-  const readOnly = isPreview || isPrinting;
+  const readOnly = isPreview || isPrinting || isLocked;
 
   const sensors = useSensors(
     useSensor(PointerSensor, {
@@ -1466,7 +1467,7 @@ export function TimelineBoard({
                       title={board.title}
                       titleBox={board.titleBox ?? DEFAULT_TITLE_BOX}
                       boardCanvasRef={fitOneContentRef}
-                      isPrinting={isPrinting}
+                      isPrinting={isPrinting || isLocked}
                       onUpdate={(patch) => onUpdateBoard(patch)}
                     />
 
@@ -1671,7 +1672,7 @@ export function TimelineBoard({
                           title={board.title}
                           titleBox={board.titleBox ?? DEFAULT_TITLE_BOX}
                           boardCanvasRef={page1CanvasRef}
-                          isPrinting={isPrinting}
+                          isPrinting={isPrinting || isLocked}
                           onUpdate={(patch) => onUpdateBoard(patch)}
                         />
                       )}
@@ -1824,12 +1825,12 @@ export function TimelineBoard({
                 title={board.title}
                 titleBox={board.titleBox ?? DEFAULT_TITLE_BOX}
                 boardCanvasRef={editCanvasRef}
-                isPrinting={false}
+                isPrinting={isLocked}
                 onUpdate={(patch) => onUpdateBoard(patch)}
               />
 
               {/* 13-Column Table Header Row */}
-              {renderTableHeaderRow(true)}
+              {renderTableHeaderRow(!isLocked)}
 
               {/* Project Swimlanes with inline Page Break Control Bars */}
               {filteredProjects.length === 0 ? (
@@ -1850,7 +1851,7 @@ export function TimelineBoard({
 
                   return (
                     <React.Fragment key={project.id}>
-                      {hasManualBreak && (
+                      {!isLocked && hasManualBreak && (
                         <div className="px-2 bg-slate-100/80 border-x border-b border-slate-400">
                           <PageBreakControlBar
                             pageNumber={breakPos + 2}
@@ -1876,7 +1877,7 @@ export function TimelineBoard({
                         index={realIndex}
                         totalProjects={projects.length}
                         compact={false}
-                        readOnly={false}
+                        readOnly={isLocked}
                         freezeLeftCol={isWideScrollMode}
                         hasPageBreakBefore={hasManualBreak}
                         hasCopiedItem={hasCopiedItem}
@@ -1906,7 +1907,7 @@ export function TimelineBoard({
               <FooterNotes
                 notes={board.notes}
                 compact={false}
-                readOnly={false}
+                readOnly={isLocked}
                 onChangeNotes={handleChangeNotes}
               />
 

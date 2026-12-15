@@ -7,6 +7,7 @@ import {
   CopyPlus,
   FilePlus2,
   Home,
+  Lock,
   Pencil,
   Plus,
   Trash2,
@@ -150,11 +151,20 @@ export function TimelineTabsBar({
                       type="button"
                       disabled={busy}
                       onClick={() => onSelectBoard(board.id)}
-                      onDoubleClick={() => startRename(board)}
-                      className="max-w-[240px] truncate text-left focus:outline-none"
-                      title={`${board.tabName} (ดับเบิลคลิกเพื่อเปลี่ยนชื่อ)`}
+                      onDoubleClick={() => {
+                        if (!board.isLocked) startRename(board);
+                      }}
+                      className="inline-flex items-center gap-1.5 max-w-[240px] text-left focus:outline-none"
+                      title={
+                        board.isLocked
+                          ? `${board.tabName} (ล็อกด้วยรหัสผ่าน)`
+                          : `${board.tabName} (ดับเบิลคลิกเพื่อเปลี่ยนชื่อ)`
+                      }
                     >
-                      {board.tabName}
+                      {board.isLocked && (
+                        <Lock className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                      )}
+                      <span className="truncate">{board.tabName}</span>
                     </button>
 
                     <div
@@ -177,20 +187,22 @@ export function TimelineTabsBar({
                       >
                         <CopyPlus className="w-3.5 h-3.5" />
                       </button>
-                      <button
-                        type="button"
-                        disabled={busy}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          startRename(board);
-                        }}
-                        title="เปลี่ยนชื่อแท็บ"
-                        aria-label={`เปลี่ยนชื่อ ${board.tabName}`}
-                        className="p-1 rounded hover:bg-amber-100 hover:text-amber-700 text-slate-500"
-                      >
-                        <Pencil className="w-3.5 h-3.5" />
-                      </button>
-                      {boards.length > 1 && (
+                      {!board.isLocked && (
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            startRename(board);
+                          }}
+                          title="เปลี่ยนชื่อแท็บ"
+                          aria-label={`เปลี่ยนชื่อ ${board.tabName}`}
+                          className="p-1 rounded hover:bg-amber-100 hover:text-amber-700 text-slate-500"
+                        >
+                          <Pencil className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                      {boards.length > 1 && !board.isLocked && (
                         <button
                           type="button"
                           disabled={busy}

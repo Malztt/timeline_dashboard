@@ -82,6 +82,8 @@ export interface TimelineRepository {
   createBoard(input: CreateBoardInput): Promise<BoardSummary>;
   renameBoard(boardId: string, tabName: string): Promise<BoardSummary>;
   deleteBoard(boardId: string): Promise<string>;
+  lockBoard(boardId: string, passcode: string): Promise<BoardSettings>;
+  unlockBoard(boardId: string, passcode: string): Promise<BoardSettings>;
   getBoardResponse(boardId?: string): Promise<BoardResponse>;
   getBoardVersion(boardId?: string): Promise<string>;
   touchBoardUpdatedAt(boardId?: string): Promise<string>;

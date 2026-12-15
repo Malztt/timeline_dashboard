@@ -24,6 +24,7 @@ import {
 } from '@/types/timeline';
 import type { BoardUpdatedEvent } from '@/types/realtime';
 import { BatchItemModal } from '@/components/BatchItemModal';
+import { BoardLockModal } from '@/components/BoardLockModal';
 import {
   CreateBoardModal,
   type CreateBoardMode,
@@ -196,6 +197,8 @@ export default function TimelineDashboardPage() {
   const [defaultItemMonth, setDefaultItemMonth] = useState(1);
   const [batchModalOpen, setBatchModalOpen] = useState(false);
   const [batchProjectId, setBatchProjectId] = useState('');
+  const [lockModalOpen, setLockModalOpen] = useState(false);
+  const [lockBusy, setLockBusy] = useState(false);
   const [saving, setSaving] = useState(false);
   const [importing, setImporting] = useState(false);
   const [exportingPdf, setExportingPdf] = useState(false);
@@ -261,7 +264,7 @@ export default function TimelineDashboardPage() {
     const ro = new ResizeObserver(measure);
     ro.observe(el);
     return () => ro.disconnect();
-  }, [view, board?.id, viewMode, copiedItem]);
+  }, [view, board?.id, board?.isLocked, viewMode, copiedItem]);
 
   const syncHistoryFlags = useCallback(() => {
     setCanUndo(undoStackRef.current.length > 0);
@@ -1798,13 +1801,68 @@ export default function TimelineDashboardPage() {
     void restoreBoardSnapshot(target, 'redo');
   }, [restoreBoardSnapshot, syncHistoryFlags]);
 
+  const handleSubmitBoardLock = useCallback(
+    async (action: 'lock' | 'unlock', passcode: string): Promise<string | null> => {
+      const targetBoardId = activeBoardIdRef.current;
+      setLockBusy(true);
+      try {
+        const res = await apiFetch(
+          `/api/boards/${encodeURIComponent(targetBoardId)}/lock`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action, passcode }),
+          }
+        );
+        if (!res.ok) {
+          return await readErrorMessage(
+            res,
+            action === 'lock' ? 'ตั้งรหัสล็อกไม่สำเร็จ' : 'ปลดล็อกไม่สำเร็จ'
+          );
+        }
+        const data = (await res.json()) as { board: BoardSettings };
+        setBoard(data.board);
+        setBoards((prev) =>
+          prev.map((b) =>
+            b.id === data.board.id
+              ? { ...b, isLocked: Boolean(data.board.isLocked) }
+              : b
+          )
+        );
+        if (action === 'lock') {
+          setCopiedItem(null);
+          clearHistory();
+        }
+        setLockModalOpen(false);
+        pushToast(
+          'success',
+          action === 'lock'
+            ? 'ล็อกแท็บด้วยรหัสผ่านเรียบร้อยแล้ว'
+            : 'ปลดล็อกแท็บเรียบร้อย สามารถแก้ไขได้แล้ว'
+        );
+        return null;
+      } catch (err) {
+        return err instanceof Error
+          ? err.message
+          : action === 'lock'
+            ? 'ตั้งรหัสล็อกไม่สำเร็จ'
+            : 'ปลดล็อกไม่สำเร็จ';
+      } finally {
+        setLockBusy(false);
+      }
+    },
+    [apiFetch, clearHistory, pushToast]
+  );
+
   // Global keyboard shortcuts: Ctrl+Z (Undo), Ctrl+Y / Ctrl+Shift+Z (Redo)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (viewRef.current !== 'board') return;
+      if (boardRef.current?.isLocked) return;
       if (
         itemModalOpen ||
         batchModalOpen ||
+        lockModalOpen ||
         projectModalOpen ||
         createBoardModalOpen ||
         confirmDialog
@@ -1841,6 +1899,7 @@ export default function TimelineDashboardPage() {
     handleRedo,
     handleUndo,
     itemModalOpen,
+    lockModalOpen,
     projectModalOpen,
   ]);
 
@@ -2158,6 +2217,8 @@ export default function TimelineDashboardPage() {
           copiedItem={copiedItem}
           syncMode={syncMode}
           onlineUsers={onlineUsers}
+          isLocked={Boolean(board.isLocked)}
+          onOpenLockModal={() => setLockModalOpen(true)}
           canUndo={canUndo}
           canRedo={canRedo}
           undoRedoBusy={undoRedoBusy}
@@ -2309,6 +2370,16 @@ export default function TimelineDashboardPage() {
         saving={saving}
         onClose={() => setBatchModalOpen(false)}
         onSaveBatch={handleSaveBatchItems}
+      />
+
+      {/* Per-Tab Passcode Lock / Unlock Modal */}
+      <BoardLockModal
+        open={lockModalOpen}
+        boardName={board.tabName}
+        isLocked={Boolean(board.isLocked)}
+        busy={lockBusy}
+        onClose={() => setLockModalOpen(false)}
+        onSubmit={handleSubmitBoardLock}
       />
 
       {sharedOverlays}

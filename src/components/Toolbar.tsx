@@ -10,6 +10,8 @@ import {
   FileText,
   Filter,
   Loader2,
+  Lock,
+  LockOpen,
   MoreHorizontal,
   Plus,
   Printer,
@@ -79,6 +81,8 @@ interface ToolbarProps {
   copiedItem: TimelineItem | null;
   syncMode?: SyncConnectionMode;
   onlineUsers?: PresenceUser[];
+  isLocked?: boolean;
+  onOpenLockModal?: () => void;
   canUndo?: boolean;
   canRedo?: boolean;
   undoRedoBusy?: boolean;
@@ -127,6 +131,8 @@ export function Toolbar({
   copiedItem,
   syncMode = 'polling',
   onlineUsers = [],
+  isLocked = false,
+  onOpenLockModal,
   canUndo = false,
   canRedo = false,
   undoRedoBusy = false,
@@ -339,8 +345,8 @@ export function Toolbar({
 
         {/* Right: Clear Grouped Menus + Primary Export/Print Actions */}
         <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-          {/* 0. Undo / Redo */}
-          {(onUndo || onRedo) && (
+          {/* 0. Undo / Redo (hidden when tab is locked) */}
+          {!isLocked && (onUndo || onRedo) && (
             <div className="inline-flex items-center rounded-lg border border-slate-300 bg-white overflow-hidden">
               <button
                 type="button"
@@ -449,16 +455,48 @@ export function Toolbar({
             )}
           </div>
 
-          {/* 1. Add Project (Primary Edit Action) */}
-          <button
-            type="button"
-            onClick={onAddProject}
-            title="เพิ่มโครงการใหม่"
-            className="inline-flex items-center gap-1.5 rounded-lg border border-sky-200 bg-sky-50 hover:bg-sky-100 px-2.5 sm:px-3.5 py-2 text-xs sm:text-sm font-semibold text-sky-800 transition-colors"
-          >
-            <Plus className="w-4 h-4" />
-            <span className="hidden md:inline">เพิ่มโครงการ</span>
-          </button>
+          {/* Lock / Unlock Tab Button */}
+          {onOpenLockModal && (
+            <button
+              type="button"
+              onClick={onOpenLockModal}
+              title={
+                isLocked
+                  ? 'แท็บนี้ถูกล็อกอยู่ · คลิกเพื่อใส่รหัสผ่านปลดล็อก'
+                  : 'ตั้งรหัสผ่านล็อกแท็บนี้ไม่ให้แก้ไข'
+              }
+              className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 sm:px-3 py-2 text-xs sm:text-sm font-semibold transition-colors ${
+                isLocked
+                  ? 'border-amber-400 bg-amber-50 hover:bg-amber-100 text-amber-900'
+                  : 'border-slate-300 bg-white hover:bg-slate-50 text-slate-700'
+              }`}
+            >
+              {isLocked ? (
+                <>
+                  <Lock className="w-4 h-4 text-amber-600" />
+                  <span className="hidden sm:inline">ล็อกอยู่</span>
+                </>
+              ) : (
+                <>
+                  <LockOpen className="w-4 h-4 text-slate-500" />
+                  <span className="hidden xl:inline">ล็อก</span>
+                </>
+              )}
+            </button>
+          )}
+
+          {/* 1. Add Project (Primary Edit Action — hidden when locked) */}
+          {!isLocked && (
+            <button
+              type="button"
+              onClick={onAddProject}
+              title="เพิ่มโครงการใหม่"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-sky-200 bg-sky-50 hover:bg-sky-100 px-2.5 sm:px-3.5 py-2 text-xs sm:text-sm font-semibold text-sky-800 transition-colors"
+            >
+              <Plus className="w-4 h-4" />
+              <span className="hidden md:inline">เพิ่มโครงการ</span>
+            </button>
+          )}
 
           {/* 2. View & Font Settings Popover (shown on lg+) */}
           <div className="relative hidden lg:block">
@@ -847,12 +885,12 @@ export function Toolbar({
 
                 <button
                   type="button"
-                  disabled={importing}
+                  disabled={importing || isLocked}
                   onClick={() => {
                     setOpenPopover(null);
                     fileInputRef.current?.click();
                   }}
-                  className="w-full flex items-start gap-3 px-4 py-2.5 text-left hover:bg-slate-50 disabled:opacity-60 transition-colors"
+                  className="w-full flex items-start gap-3 px-4 py-2.5 text-left hover:bg-slate-50 disabled:opacity-45 disabled:cursor-not-allowed transition-colors"
                 >
                   <Upload className="w-4 h-4 text-sky-600 shrink-0 mt-0.5" />
                   <div>
@@ -860,7 +898,9 @@ export function Toolbar({
                       {importing ? 'กำลังนำเข้า...' : 'นำเข้า Excel (.xlsx)'}
                     </div>
                     <div className="text-xs text-slate-500">
-                      อัปโหลดไฟล์ Excel มาแทนที่ข้อมูลเดิม
+                      {isLocked
+                        ? 'ปลดล็อกแท็บก่อนเพื่อนำเข้าข้อมูล'
+                        : 'อัปโหลดไฟล์ Excel มาแทนที่ข้อมูลเดิม'}
                     </div>
                   </div>
                 </button>
@@ -869,11 +909,12 @@ export function Toolbar({
 
                 <button
                   type="button"
+                  disabled={isLocked}
                   onClick={() => {
                     setOpenPopover(null);
                     onRequestReset();
                   }}
-                  className="w-full flex items-start gap-3 px-4 py-2.5 text-left hover:bg-rose-50 transition-colors"
+                  className="w-full flex items-start gap-3 px-4 py-2.5 text-left hover:bg-rose-50 disabled:opacity-45 disabled:cursor-not-allowed transition-colors"
                 >
                   <RotateCcw className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
                   <div>
@@ -1124,23 +1165,24 @@ export function Toolbar({
                   </a>
                   <button
                     type="button"
-                    disabled={importing}
+                    disabled={importing || isLocked}
                     onClick={() => {
                       setOpenPopover(null);
                       fileInputRef.current?.click();
                     }}
-                    className="w-full flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-60"
+                    className="w-full flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-45"
                   >
                     <Upload className="w-4 h-4 text-sky-600" />
                     {importing ? 'กำลังนำเข้า...' : 'นำเข้า Excel (.xlsx)'}
                   </button>
                   <button
                     type="button"
+                    disabled={isLocked}
                     onClick={() => {
                       setOpenPopover(null);
                       onRequestReset();
                     }}
-                    className="w-full flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-50"
+                    className="w-full flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-50 disabled:opacity-45"
                   >
                     <RotateCcw className="w-4 h-4 text-rose-600" />
                     รีเซ็ตข้อมูลปี 70
@@ -1151,6 +1193,33 @@ export function Toolbar({
           </div>
         </div>
       </div>
+
+      {/* Locked Read-Only Banner (hidden on print) */}
+      {isLocked && (
+        <div
+          data-locked-banner="true"
+          className="no-print print:hidden border-t border-amber-200 bg-amber-50/95"
+        >
+          <div className="max-w-[2200px] mx-auto px-3 sm:px-5 py-1.5 flex items-center justify-between gap-2 text-xs sm:text-sm text-amber-950">
+            <div className="flex items-center gap-2 min-w-0">
+              <Lock className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+              <span className="font-semibold truncate">
+                แท็บนี้ถูกล็อกด้วยรหัสผ่าน (โหมดดูอย่างเดียว)
+              </span>
+            </div>
+            {onOpenLockModal && (
+              <button
+                type="button"
+                onClick={onOpenLockModal}
+                className="inline-flex items-center gap-1 rounded-md border border-amber-300 bg-white hover:bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-900 transition-colors shrink-0"
+              >
+                <LockOpen className="w-3.5 h-3.5" />
+                ปลดล็อก
+              </button>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* Active Clipboard Banner (hidden on print) */}
       {copiedItem && (

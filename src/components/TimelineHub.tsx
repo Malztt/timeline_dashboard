@@ -9,6 +9,7 @@ import {
   FolderKanban,
   LayoutGrid,
   ListChecks,
+  Lock,
   Pencil,
   Plus,
   Search,
@@ -323,10 +324,16 @@ export function TimelineHub({
                     ) : (
                       <div className="flex items-start justify-between gap-2">
                         <h2
-                          className="text-lg sm:text-xl font-bold text-slate-900 truncate group-hover:text-sky-700 transition-colors"
+                          className="inline-flex items-center gap-1.5 text-lg sm:text-xl font-bold text-slate-900 truncate group-hover:text-sky-700 transition-colors"
                           title={board.tabName}
                         >
-                          {board.tabName}
+                          {board.isLocked && (
+                            <Lock
+                              className="w-4 h-4 text-amber-600 shrink-0"
+                              aria-label="ล็อกด้วยรหัสผ่าน"
+                            />
+                          )}
+                          <span className="truncate">{board.tabName}</span>
                         </h2>
                         <ArrowRight className="w-5 h-5 text-sky-500 shrink-0 opacity-0 -translate-x-1 group-hover:opacity-100 group-hover:translate-x-0 transition-all mt-1" />
                       </div>
@@ -376,17 +383,19 @@ export function TimelineHub({
                         >
                           <CopyPlus className="w-4 h-4" />
                         </button>
-                        <button
-                          type="button"
-                          disabled={busy}
-                          onClick={() => startRename(board)}
-                          title="เปลี่ยนชื่อ Timeline"
-                          aria-label={`เปลี่ยนชื่อ ${board.tabName}`}
-                          className="p-2 rounded-md text-slate-400 hover:bg-amber-50 hover:text-amber-700 disabled:opacity-40 transition-colors"
-                        >
-                          <Pencil className="w-4 h-4" />
-                        </button>
-                        {boards.length > 1 && (
+                        {!board.isLocked && (
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => startRename(board)}
+                            title="เปลี่ยนชื่อ Timeline"
+                            aria-label={`เปลี่ยนชื่อ ${board.tabName}`}
+                            className="p-2 rounded-md text-slate-400 hover:bg-amber-50 hover:text-amber-700 disabled:opacity-40 transition-colors"
+                          >
+                            <Pencil className="w-4 h-4" />
+                          </button>
+                        )}
+                        {boards.length > 1 && !board.isLocked && (
                           <button
                             type="button"
                             disabled={busy}
