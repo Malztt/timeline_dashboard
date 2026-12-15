@@ -9,7 +9,6 @@ import {
   Home,
   Pencil,
   Plus,
-  Sparkles,
   Trash2,
   X,
 } from 'lucide-react';
@@ -76,7 +75,7 @@ export function TimelineTabsBar({
   };
 
   return (
-    <div className="no-print print:hidden ui-chrome-font sticky left-0 z-40 max-w-[100vw] shrink-0 bg-slate-100 border-b border-slate-200">
+    <div className="no-print print:hidden ui-chrome-font relative z-40 w-full shrink-0 bg-slate-100 border-b border-slate-200">
       <div className="max-w-[2200px] mx-auto px-4 sm:px-5 pt-2 flex items-end gap-1.5">
         <div className="flex items-center gap-2 pb-1.5 pr-3 mr-1 border-r border-slate-300 shrink-0">
           <button
@@ -264,24 +263,6 @@ export function TimelineTabsBar({
                   </div>
                   <div className="text-xs text-slate-500">
                     เลือกช่วงเดือน–ปี พ.ศ. แล้วรันชื่อคอลัมน์อัตโนมัติ
-                  </div>
-                </div>
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setMenuOpen(false);
-                  onCreateSeedBoard();
-                }}
-                className="w-full flex items-start gap-3 px-3.5 py-2.5 text-left hover:bg-slate-50 transition-colors border-t border-slate-100"
-              >
-                <Sparkles className="w-5 h-5 text-amber-500 shrink-0 mt-0.5" />
-                <div>
-                  <div className="font-semibold text-slate-900">
-                    สร้างจากข้อมูลตั้งต้นปี 70
-                  </div>
-                  <div className="text-xs text-slate-500">
-                    สร้างแท็บใหม่พร้อมข้อมูลตัวอย่างปีงบประมาณ 70
                   </div>
                 </div>
               </button>

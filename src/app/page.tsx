@@ -287,6 +287,22 @@ export default function TimelineDashboardPage() {
   const [canRedo, setCanRedo] = useState(false);
   const [undoRedoBusy, setUndoRedoBusy] = useState(false);
   const undoRedoBusyRef = useRef(false);
+  const stickyChromeRef = useRef<HTMLDivElement | null>(null);
+  const [stickyChromeHeight, setStickyChromeHeight] = useState(0);
+
+  useEffect(() => {
+    const el = stickyChromeRef.current;
+    if (!el || view !== 'board') return;
+    const measure = () => {
+      const h = Math.ceil(el.getBoundingClientRect().height);
+      setStickyChromeHeight((prev) => (prev === h ? prev : h));
+    };
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [view, board?.id, viewMode, copiedItem]);
 
   const syncHistoryFlags = useCallback(() => {
     setCanUndo(undoStackRef.current.length > 0);
@@ -2129,6 +2145,11 @@ export default function TimelineDashboardPage() {
 
   return (
     <div
+      style={
+        {
+          '--sticky-chrome-height': `${stickyChromeHeight}px`,
+        } as React.CSSProperties
+      }
       className={`min-h-screen bg-slate-100 print:bg-white ${
         viewMode === 'edit' && !isPrinting ? 'min-w-fit' : ''
       }`}
@@ -2138,66 +2159,71 @@ export default function TimelineDashboardPage() {
         paperSize === 'a4' ? '297mm 210mm' : '420mm 297mm'
       }; margin: 6mm; }`}</style>
 
-      <TimelineTabsBar
-        boards={boards}
-        activeBoardId={activeBoardId}
-        busy={tabBusy || switchingBoard}
-        onGoHome={handleGoHome}
-        onSelectBoard={handleSelectBoard}
-        onCreateBlankBoard={handleCreateBlankBoard}
-        onCopyBoard={handleCopyBoard}
-        onCreateSeedBoard={handleCreateSeedBoard}
-        onRenameBoard={handleRenameBoard}
-        onDeleteBoard={handleRequestDeleteBoard}
-      />
+      <div
+        ref={stickyChromeRef}
+        className="no-print print:hidden fixed top-0 left-0 right-0 z-40"
+      >
+        <TimelineTabsBar
+          boards={boards}
+          activeBoardId={activeBoardId}
+          busy={tabBusy || switchingBoard}
+          onGoHome={handleGoHome}
+          onSelectBoard={handleSelectBoard}
+          onCreateBlankBoard={handleCreateBlankBoard}
+          onCopyBoard={handleCopyBoard}
+          onCreateSeedBoard={handleCreateSeedBoard}
+          onRenameBoard={handleRenameBoard}
+          onDeleteBoard={handleRequestDeleteBoard}
+        />
 
-      <Toolbar
-        activeBoardId={activeBoardId}
-        viewMode={viewMode}
-        boardWidthMode={boardWidthMode}
-        columnWidthMode={columnWidthMode}
-        paperSize={paperSize}
-        printLayoutMode={printLayoutMode}
-        fitScale={fitScale}
-        pageCount={pageCount}
-        hasManualPageBreaks={(board.pageBreaks ?? []).length > 0}
-        fontFamily={normalizeBoardFontId(board.fontFamily)}
-        fontScale={normalizeBoardFontScale(board.fontScale)}
-        projectFontScale={normalizeBoardFontScale(board.projectFontScale)}
-        searchQuery={searchQuery}
-        projectFilter={projectFilter}
-        projects={projects}
-        totalItems={totalItems}
-        visibleItemsCount={visibleItemsCount}
-        importing={importing}
-        exportingPdf={exportingPdf}
-        copiedItem={copiedItem}
-        syncMode={syncMode}
-        onlineUsers={onlineUsers}
-        canUndo={canUndo}
-        canRedo={canRedo}
-        undoRedoBusy={undoRedoBusy}
-        onUndo={handleUndo}
-        onRedo={handleRedo}
-        onChangeViewMode={setViewMode}
-        onChangeBoardWidthMode={setBoardWidthMode}
-        onChangeColumnWidthMode={setColumnWidthMode}
-        onChangePaperSize={setPaperSize}
-        onChangePrintLayoutMode={setPrintLayoutMode}
-        onChangeFontFamily={handleChangeFontFamily}
-        onChangeFontScale={handleChangeFontScale}
-        onChangeProjectFontScale={handleChangeProjectFontScale}
-        onResetAutoPageBreaks={handleResetAutoPageBreaks}
-        onClearCopiedItem={handleClearCopiedItem}
-        onExportPdf={handleExportPdf}
-        onPrint={handlePrint}
-        onAddProject={handleOpenAddProject}
-        onSearchChange={setSearchQuery}
-        onProjectFilterChange={setProjectFilter}
-        onClearFilters={handleClearFilters}
-        onImportExcel={handleImportExcel}
-        onRequestReset={handleRequestReset}
-      />
+        <Toolbar
+          activeBoardId={activeBoardId}
+          viewMode={viewMode}
+          boardWidthMode={boardWidthMode}
+          columnWidthMode={columnWidthMode}
+          paperSize={paperSize}
+          printLayoutMode={printLayoutMode}
+          fitScale={fitScale}
+          pageCount={pageCount}
+          hasManualPageBreaks={(board.pageBreaks ?? []).length > 0}
+          fontFamily={normalizeBoardFontId(board.fontFamily)}
+          fontScale={normalizeBoardFontScale(board.fontScale)}
+          projectFontScale={normalizeBoardFontScale(board.projectFontScale)}
+          searchQuery={searchQuery}
+          projectFilter={projectFilter}
+          projects={projects}
+          totalItems={totalItems}
+          visibleItemsCount={visibleItemsCount}
+          importing={importing}
+          exportingPdf={exportingPdf}
+          copiedItem={copiedItem}
+          syncMode={syncMode}
+          onlineUsers={onlineUsers}
+          canUndo={canUndo}
+          canRedo={canRedo}
+          undoRedoBusy={undoRedoBusy}
+          onUndo={handleUndo}
+          onRedo={handleRedo}
+          onChangeViewMode={setViewMode}
+          onChangeBoardWidthMode={setBoardWidthMode}
+          onChangeColumnWidthMode={setColumnWidthMode}
+          onChangePaperSize={setPaperSize}
+          onChangePrintLayoutMode={setPrintLayoutMode}
+          onChangeFontFamily={handleChangeFontFamily}
+          onChangeFontScale={handleChangeFontScale}
+          onChangeProjectFontScale={handleChangeProjectFontScale}
+          onResetAutoPageBreaks={handleResetAutoPageBreaks}
+          onClearCopiedItem={handleClearCopiedItem}
+          onExportPdf={handleExportPdf}
+          onPrint={handlePrint}
+          onAddProject={handleOpenAddProject}
+          onSearchChange={setSearchQuery}
+          onProjectFilterChange={setProjectFilter}
+          onClearFilters={handleClearFilters}
+          onImportExcel={handleImportExcel}
+          onRequestReset={handleRequestReset}
+        />
+      </div>
 
       {/* Subtle thin top loading bar while switching between timeline tabs */}
       {switchingBoard && (
@@ -2210,10 +2236,15 @@ export default function TimelineDashboardPage() {
       )}
 
       <main
+        style={
+          !isPrinting && stickyChromeHeight > 0
+            ? { paddingTop: `${stickyChromeHeight}px` }
+            : undefined
+        }
         className={
           switchingBoard
-            ? 'opacity-60 pointer-events-none transition-opacity duration-150'
-            : 'transition-opacity duration-150'
+            ? 'opacity-60 pointer-events-none transition-opacity duration-150 print:!pt-0'
+            : 'transition-opacity duration-150 print:!pt-0'
         }
       >
         {projects.length === 0 ? (

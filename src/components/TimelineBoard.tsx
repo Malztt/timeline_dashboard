@@ -1017,9 +1017,14 @@ export function TimelineBoard({
   const renderTableHeaderRow = (allowEdit: boolean) => (
     <div
       data-table-header="true"
+      style={
+        allowEdit
+          ? { top: 'var(--sticky-chrome-height, 0px)' }
+          : undefined
+      }
       className={`flex items-stretch border border-slate-400 bg-slate-200 text-slate-900 font-bold ${
         allowEdit
-          ? 'sticky top-0 z-[25] border-b-2 border-b-slate-500/80 shadow-[0_2px_6px_-1px_rgba(15,23,42,0.16)] print:static print:border-b print:border-b-slate-400 print:shadow-none'
+          ? 'sticky z-[25] border-b-2 border-b-slate-500/80 shadow-[0_2px_6px_-1px_rgba(15,23,42,0.16)] print:static print:border-b print:border-b-slate-400 print:shadow-none'
           : ''
       }`}
     >

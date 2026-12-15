@@ -45,7 +45,7 @@ import type {
 
 export type ViewMode = 'edit' | 'preview';
 
-type OpenPopover = null | 'view' | 'page' | 'data';
+type OpenPopover = null | 'search' | 'view' | 'page' | 'data';
 
 const FONT_SCALE_OPTIONS = Array.from(
   {
@@ -209,7 +209,7 @@ export function Toolbar({
   return (
     <header
       data-timeline-toolbar="true"
-      className="no-print print:hidden ui-chrome-font sticky left-0 z-30 max-w-[100vw] shrink-0 bg-white/95 backdrop-blur border-b border-slate-200 shadow-xs"
+      className="no-print print:hidden ui-chrome-font relative z-30 w-full shrink-0 bg-white/95 backdrop-blur border-b border-slate-200 shadow-xs"
     >
       {/* Hidden Excel File Input */}
       <input
@@ -220,8 +220,11 @@ export function Toolbar({
         className="hidden"
       />
 
-      {/* Row 1: Clean Primary Action Bar */}
-      <div className="max-w-[2200px] mx-auto px-4 sm:px-5 py-2.5 flex flex-wrap items-center justify-between gap-3">
+      {/* Single Clean Action Bar */}
+      <div
+        ref={menusContainerRef}
+        className="max-w-[2200px] mx-auto px-4 sm:px-5 py-2.5 flex flex-wrap items-center justify-between gap-3"
+      >
         {/* Left: Mode Switch + Sync Status */}
         <div className="flex flex-wrap items-center gap-2.5">
           <div className="inline-flex rounded-lg bg-slate-100 p-1 border border-slate-200">
@@ -332,10 +335,7 @@ export function Toolbar({
         </div>
 
         {/* Right: Clear Grouped Menus + Primary Export/Print Actions */}
-        <div
-          ref={menusContainerRef}
-          className="flex flex-wrap items-center gap-2"
-        >
+        <div className="flex flex-wrap items-center gap-2">
           {/* 0. Undo / Redo */}
           {(onUndo || onRedo) && (
             <div className="inline-flex items-center rounded-lg border border-slate-300 bg-white overflow-hidden">
@@ -361,6 +361,90 @@ export function Toolbar({
               </button>
             </div>
           )}
+
+          {/* Compact Search & Filter Icon Button + Popover */}
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => togglePopover('search')}
+              aria-expanded={openPopover === 'search'}
+              aria-label="ค้นหาและกรองโครงการ"
+              title="ค้นหาและกรองโครงการ"
+              className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-2 text-sm font-semibold transition-colors ${
+                openPopover === 'search'
+                  ? 'border-sky-400 bg-sky-50 text-sky-900'
+                  : hasActiveFilter
+                    ? 'border-amber-400 bg-amber-50 text-amber-900'
+                    : 'border-slate-300 bg-white hover:bg-slate-50 text-slate-700'
+              }`}
+            >
+              <Search className="w-4 h-4" />
+              {hasActiveFilter && (
+                <span className="text-xs font-bold">
+                  {visibleItemsCount}/{totalItems}
+                </span>
+              )}
+            </button>
+
+            {openPopover === 'search' && (
+              <div className="absolute right-0 top-full mt-2 z-50 w-80 sm:w-96 rounded-xl border border-slate-200 bg-white shadow-xl p-3.5 space-y-3">
+                <div className="text-xs font-bold text-slate-500 uppercase tracking-wide">
+                  ค้นหา &amp; กรองโครงการ
+                </div>
+
+                {/* Search Input */}
+                <div className="relative">
+                  <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="text"
+                    value={searchQuery}
+                    onChange={(e) => onSearchChange(e.target.value)}
+                    placeholder="ค้นหากิจกรรม, วันที่, โครงการ..."
+                    autoFocus
+                    className="w-full rounded-lg border border-slate-300 bg-white pl-9 pr-8 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20"
+                  />
+                  {searchQuery && (
+                    <button
+                      type="button"
+                      onClick={() => onSearchChange('')}
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700"
+                      aria-label="ล้างคำค้นหา"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  )}
+                </div>
+
+                {/* Project Filter */}
+                <select
+                  value={projectFilter}
+                  onChange={(e) => onProjectFilterChange(e.target.value)}
+                  aria-label="กรองตามโครงการ"
+                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700 focus:border-sky-500 focus:outline-none"
+                >
+                  <option value="all">ทุกโครงการ ({projects.length})</option>
+                  {projects.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.title.split('\n')[0]}
+                    </option>
+                  ))}
+                </select>
+
+                {hasActiveFilter && (
+                  <div className="flex items-center justify-end pt-2 border-t border-slate-100">
+                    <button
+                      type="button"
+                      onClick={onClearFilters}
+                      className="inline-flex items-center gap-1 rounded-md bg-amber-100 hover:bg-amber-200 px-2.5 py-1 text-xs font-semibold text-amber-900 transition-colors"
+                    >
+                      <Filter className="w-3.5 h-3.5" />
+                      ล้างตัวกรอง
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
 
           {/* 1. Add Project (Primary Edit Action) */}
           <button
@@ -832,71 +916,6 @@ export function Toolbar({
             <Printer className="w-4 h-4" />
             พิมพ์ ({paperLabel})
           </button>
-        </div>
-      </div>
-
-      {/* Row 2: Simple Search & Filter Bar */}
-      <div className="border-t border-slate-100 bg-slate-50/80">
-        <div className="max-w-[2200px] mx-auto px-4 sm:px-5 py-2 flex flex-wrap items-center justify-between gap-2.5">
-          <div className="flex flex-wrap items-center gap-2.5">
-            {/* Search */}
-            <div className="relative">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => onSearchChange(e.target.value)}
-                placeholder="ค้นหากิจกรรม, วันที่, โครงการ..."
-                className="w-64 sm:w-72 rounded-lg border border-slate-300 bg-white pl-9 pr-8 py-1.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20"
-              />
-              {searchQuery && (
-                <button
-                  type="button"
-                  onClick={() => onSearchChange('')}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700"
-                  aria-label="ล้างคำค้นหา"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              )}
-            </div>
-
-            {/* Project Filter */}
-            <select
-              value={projectFilter}
-              onChange={(e) => onProjectFilterChange(e.target.value)}
-              aria-label="กรองตามโครงการ"
-              className="max-w-[260px] rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-700 focus:border-sky-500 focus:outline-none"
-            >
-              <option value="all">ทุกโครงการ ({projects.length})</option>
-              {projects.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.title.split('\n')[0]}
-                </option>
-              ))}
-            </select>
-
-            {hasActiveFilter && (
-              <button
-                type="button"
-                onClick={onClearFilters}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-amber-100 hover:bg-amber-200 px-3 py-1.5 text-sm font-semibold text-amber-900 transition-colors"
-              >
-                <Filter className="w-4 h-4" />
-                ล้างตัวกรอง
-              </button>
-            )}
-          </div>
-
-          <div className="text-xs sm:text-sm text-slate-500 font-medium">
-            แสดง {visibleItemsCount} / {totalItems} กิจกรรม · {projects.length} โครงการ
-            {viewMode === 'edit' && (
-              <span className="hidden lg:inline text-slate-400">
-                {' '}
-                · คลิกข้อความเพื่อแก้ไข หรือลากการ์ดย้ายเดือนได้อิสระ
-              </span>
-            )}
-          </div>
         </div>
       </div>
 
