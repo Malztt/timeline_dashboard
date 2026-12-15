@@ -787,7 +787,14 @@ export function TimelineBoard({
     });
   }, [onRegisterExportTargets, printLayoutMode, pageGroups.length]);
 
-  // Measure preview viewport width so A3/A4 sheets scale cleanly to fit laptop screens
+  // Reset horizontal scroll when switching viewMode or mobile layout
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ left: 0 });
+    }
+  }, [viewMode, mobileLayout]);
+
+  // Measure preview viewport width so A3/A4 sheets scale cleanly to fit laptop & mobile screens
   useEffect(() => {
     if (!isPreview) {
       setViewportScale(1);
@@ -797,7 +804,9 @@ export function TimelineBoard({
     if (!container) return;
 
     const updateViewportScale = () => {
-      const available = container.clientWidth - 32;
+      const viewportWidth =
+        typeof window !== 'undefined' ? window.innerWidth : container.clientWidth;
+      const available = Math.min(container.clientWidth, viewportWidth) - 24;
       if (available <= 0) return;
       setViewportScale(Math.min(1, available / paper.widthPx));
     };
@@ -805,8 +814,12 @@ export function TimelineBoard({
     updateViewportScale();
     const ro = new ResizeObserver(updateViewportScale);
     ro.observe(container);
-    return () => ro.disconnect();
-  }, [isPreview, paper.widthPx]);
+    window.addEventListener('resize', updateViewportScale);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener('resize', updateViewportScale);
+    };
+  }, [isPreview, paper.widthPx, printLayoutMode]);
 
   // Page Break mutation helpers (materialize auto breaks into explicit pageBreaks when edited)
   const commitPageBreaks = (nextIds: string[]) => {
@@ -1366,7 +1379,7 @@ export function TimelineBoard({
       return (
         <div
           ref={previewContainerRef}
-          className="a3-print-outer min-h-[calc(100vh-100px)] bg-slate-300/75 py-5 px-4 flex flex-col items-center"
+          className="a3-print-outer w-full max-w-[100vw] overflow-x-hidden min-h-[calc(100vh-100px)] bg-slate-300/75 py-5 px-3 sm:px-4 flex flex-col items-center"
         >
           {/* Top Info Strip + Print Dialog Reminder (hidden on print) */}
           <div className="no-print print:hidden mb-3 flex flex-col items-center gap-1 text-center">
@@ -1517,7 +1530,7 @@ export function TimelineBoard({
     return (
       <div
         ref={previewContainerRef}
-        className="a3-print-outer min-h-[calc(100vh-100px)] bg-slate-300/75 py-5 px-4 flex flex-col items-center"
+        className="a3-print-outer w-full max-w-[100vw] overflow-x-hidden min-h-[calc(100vh-100px)] bg-slate-300/75 py-5 px-3 sm:px-4 flex flex-col items-center"
       >
         {/* Top Info Strip + Helpful Print Dialog Reminder (hidden on print) */}
         <div className="no-print print:hidden mb-3 flex flex-col items-center gap-1 text-center">
@@ -1730,7 +1743,7 @@ export function TimelineBoard({
   // Interactive Edit Mode with Drag & Drop + Inline Manual Page Break Bars
   // =========================================================================
   return (
-    <div className="a3-print-outer p-2 sm:p-4">
+    <div className="a3-print-outer w-full max-w-[100vw] overflow-x-hidden md:max-w-none md:overflow-x-visible p-2 sm:p-4">
       {/* Mobile-only Layout Switcher (Cards vs 12-Month Table) */}
       <div className="md:hidden ui-chrome-font no-print print:hidden mb-3 flex items-center justify-between gap-2 px-1">
         <div className="inline-flex rounded-lg bg-white p-1 border border-slate-200 shadow-2xs w-full">
