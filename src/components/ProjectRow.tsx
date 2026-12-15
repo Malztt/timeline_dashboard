@@ -52,48 +52,126 @@ export function sortProjectItemsUnified(items: TimelineItem[]): TimelineItem[] {
   });
 }
 
-interface PlacedItem {
-  item: TimelineItem;
-  startCol: number; // 1-based CSS grid column start
-  endCol: number; // 1-based inclusive month end
-  row: number; // 1-based CSS grid row
+type LayoutBand =
+  | {
+      kind: 'single';
+      byMonth: Record<number, TimelineItem[]>;
+    }
+  | {
+      kind: 'spanning';
+      items: Array<{ item: TimelineItem; startCol: number; endCol: number }>;
+    };
+
+interface ColumnIsland {
+  startCol: number; // 1-based inclusive
+  endCol: number; // 1-based inclusive
+  bands: LayoutBand[];
+}
+
+function parseGridTrackTokens(template: string, count: number): string[] {
+  const matches = template.match(/minmax\([^)]+\)|\S+/g);
+  if (matches && matches.length === count) return matches;
+  return Array.from({ length: count }, () => 'minmax(0, 1fr)');
 }
 
 /**
- * Places BOTH single-month and multi-month items onto a single unified CSS Grid.
- * Tracks the last placed row per month so a higher-sortOrder item never jumps
- * above a lower-sortOrder item in any overlapping month, while non-overlapping
- * months still pack tightly from row 1.
+ * Partitions the 1..monthCount columns into independent contiguous "islands"
+ * based on overlapping multi-month spanning cards:
+ * - Any month NOT touched by a spanning card becomes a 1-column island starting at y=0
+ *   (so a spanning card in months 3–4 NEVER pushes month 2 down!).
+ * - Within each island, single-month items stack in independent flex-col columns
+ *   (so a tall card in one column NEVER adds vertical gaps to neighboring columns!),
+ *   while spanning cards interleave freely at top / middle / bottom.
  */
-function packUnifiedGridItems(
+function buildColumnIslands(
   items: TimelineItem[],
   monthCount: number
-): { placed: PlacedItem[]; totalRows: number } {
+): { islands: ColumnIsland[]; orderedIds: string[] } {
   const sorted = sortProjectItemsUnified(items);
-  const lastRowByMonth = new Array<number>(monthCount + 1).fill(0);
-  const placed: PlacedItem[] = [];
-  let maxRow = 0;
 
+  // 1. Collect merged intervals for all multi-month spanning items
+  const rawSpans: Array<{ start: number; end: number }> = [];
   for (const item of sorted) {
-    const startCol = Math.min(monthCount, Math.max(1, item.startMonth));
-    const endCol = Math.min(monthCount, Math.max(startCol, item.endMonth));
-
-    let prevMax = 0;
-    for (let m = startCol; m <= endCol; m++) {
-      if (lastRowByMonth[m] > prevMax) {
-        prevMax = lastRowByMonth[m];
-      }
+    const s = Math.min(monthCount, Math.max(1, item.startMonth));
+    const e = Math.min(monthCount, Math.max(s, item.endMonth));
+    if (e > s) {
+      rawSpans.push({ start: s, end: e });
     }
-    const row = prevMax + 1;
-    for (let m = startCol; m <= endCol; m++) {
-      lastRowByMonth[m] = row;
-    }
-    if (row > maxRow) maxRow = row;
+  }
+  rawSpans.sort((a, b) => a.start - b.start || a.end - b.end);
 
-    placed.push({ item, startCol, endCol, row });
+  const mergedSpans: Array<{ start: number; end: number }> = [];
+  for (const span of rawSpans) {
+    const last = mergedSpans[mergedSpans.length - 1];
+    if (last && span.start <= last.end) {
+      last.end = Math.max(last.end, span.end);
+    } else {
+      mergedSpans.push({ ...span });
+    }
   }
 
-  return { placed, totalRows: maxRow };
+  // 2. Partition 1..monthCount into contiguous islands
+  const islandRanges: Array<{ startCol: number; endCol: number }> = [];
+  let cursor = 1;
+  for (const span of mergedSpans) {
+    while (cursor < span.start) {
+      islandRanges.push({ startCol: cursor, endCol: cursor });
+      cursor += 1;
+    }
+    islandRanges.push({ startCol: span.start, endCol: span.end });
+    cursor = span.end + 1;
+  }
+  while (cursor <= monthCount) {
+    islandRanges.push({ startCol: cursor, endCol: cursor });
+    cursor += 1;
+  }
+
+  // 3. Build alternating single/spanning bands inside each island independently
+  const islands: ColumnIsland[] = islandRanges.map(({ startCol, endCol }) => {
+    const islandItems = sorted.filter((item) => {
+      const s = Math.min(monthCount, Math.max(1, item.startMonth));
+      return s >= startCol && s <= endCol;
+    });
+
+    const bands: LayoutBand[] = [];
+    for (const item of islandItems) {
+      const s = Math.min(endCol, Math.max(startCol, item.startMonth));
+      const e = Math.min(endCol, Math.max(s, item.endMonth));
+
+      if (e === s) {
+        const last = bands[bands.length - 1];
+        if (last && last.kind === 'single') {
+          if (!last.byMonth[s]) last.byMonth[s] = [];
+          last.byMonth[s].push(item);
+        } else {
+          bands.push({ kind: 'single', byMonth: { [s]: [item] } });
+        }
+      } else {
+        const last = bands[bands.length - 1];
+        const canShareSpanBand =
+          last &&
+          last.kind === 'spanning' &&
+          !last.items.some(
+            (existing) => !(e < existing.startCol || s > existing.endCol)
+          );
+        if (canShareSpanBand && last.kind === 'spanning') {
+          last.items.push({ item, startCol: s, endCol: e });
+        } else {
+          bands.push({
+            kind: 'spanning',
+            items: [{ item, startCol: s, endCol: e }],
+          });
+        }
+      }
+    }
+
+    return { startCol, endCol, bands };
+  });
+
+  return {
+    islands,
+    orderedIds: sorted.map((i) => i.id),
+  };
 }
 
 interface MonthBackdropCellProps {
@@ -260,12 +338,14 @@ export const ProjectRow = React.memo(function ProjectRow({
   const contrastText = getContrastTextColor(project.color);
   const laneBg = getSwimlaneTint(project.color, 0.28);
 
-  const { placed } = useMemo(
-    () => packUnifiedGridItems(visibleItems, safeMonthCount),
+  const { islands, orderedIds: allItemIds } = useMemo(
+    () => buildColumnIslands(visibleItems, safeMonthCount),
     [visibleItems, safeMonthCount]
   );
-
-  const allItemIds = useMemo(() => placed.map((p) => p.item.id), [placed]);
+  const gridTrackTokens = useMemo(
+    () => parseGridTrackTokens(monthGridTemplate, safeMonthCount),
+    [monthGridTemplate, safeMonthCount]
+  );
 
   const verticalAlign: VerticalAlign = project.verticalAlign ?? 'middle';
   const justifyClass =
@@ -489,12 +569,12 @@ export const ProjectRow = React.memo(function ProjectRow({
           })}
         </div>
 
-        {/* Foreground Unified Cards Grid (both single-month & multi-month share the same vertical rows!) */}
+        {/* Foreground Column Islands (independent per-month top alignment + interleaved spanning islands) */}
         <div
           className={`relative z-10 pointer-events-none grid items-start ${
             compact
-              ? 'py-[2px] gap-y-[2px] min-h-[18px]'
-              : 'pt-1 pb-7 gap-y-1 min-h-[48px]'
+              ? 'py-[2px] min-h-[18px]'
+              : 'pt-1 pb-7 min-h-[48px]'
           }`}
           style={{ gridTemplateColumns: monthGridTemplate }}
         >
@@ -502,57 +582,193 @@ export const ProjectRow = React.memo(function ProjectRow({
             items={allItemIds}
             strategy={verticalListSortingStrategy}
           >
-            {placed.map(({ item, startCol, endCol, row }) => {
-              const isSpanning = endCol > startCol;
-              const isOverThisCard =
-                dropIndicator?.projectId === project.id &&
-                dropIndicator?.overItemId === item.id;
-              const showBefore =
-                isOverThisCard && dropIndicator?.position === 'before';
-              const showAfter =
-                isOverThisCard && dropIndicator?.position === 'after';
+            {islands.map((island) => {
+              const islandSpan = island.endCol - island.startCol + 1;
+              if (island.bands.length === 0) {
+                return (
+                  <div
+                    key={`island-${island.startCol}-${island.endCol}`}
+                    style={{
+                      gridColumn: `${island.startCol} / ${island.endCol + 1}`,
+                    }}
+                  />
+                );
+              }
+
+              // Fast path: single-column island (no spanning cards touching this month)
+              if (islandSpan === 1) {
+                const colItems = island.bands.flatMap((b) =>
+                  b.kind === 'single' ? (b.byMonth[island.startCol] ?? []) : []
+                );
+                return (
+                  <div
+                    key={`island-${island.startCol}`}
+                    style={{
+                      gridColumn: `${island.startCol} / ${island.startCol + 1}`,
+                    }}
+                    className={`flex flex-col ${
+                      compact ? 'px-[1.5px] gap-[1px]' : 'px-1 gap-1'
+                    }`}
+                  >
+                    {colItems.map((item) => {
+                      const isOverThisCard =
+                        dropIndicator?.projectId === project.id &&
+                        dropIndicator?.overItemId === item.id;
+                      const showBefore =
+                        isOverThisCard && dropIndicator?.position === 'before';
+                      const showAfter =
+                        isOverThisCard && dropIndicator?.position === 'after';
+
+                      return (
+                        <div key={item.id} className="pointer-events-auto">
+                          {showBefore && cardDropBar}
+                          <SortableEventCard
+                            item={item}
+                            compact={compact}
+                            maxMonth={safeMonthCount}
+                            readOnly={readOnly}
+                            onEdit={onEditItem}
+                            onResizeSpan={onResizeSpan}
+                            onUpdateAlign={onUpdateItemAlign}
+                            onDuplicate={onDuplicateItem}
+                            onCopy={onCopyItem}
+                            onDelete={onDeleteItem}
+                          />
+                          {showAfter && cardDropBar}
+                        </div>
+                      );
+                    })}
+                  </div>
+                );
+              }
+
+              // Multi-column island containing spanning card(s)
+              const subTemplate = gridTrackTokens
+                .slice(island.startCol - 1, island.endCol)
+                .join(' ');
+              const islandMonths = Array.from(
+                { length: islandSpan },
+                (_, idx) => island.startCol + idx
+              );
 
               return (
                 <div
-                  key={item.id}
+                  key={`island-${island.startCol}-${island.endCol}`}
                   style={{
-                    gridColumn: `${startCol} / ${endCol + 1}`,
-                    gridRow: row,
+                    gridColumn: `${island.startCol} / ${island.endCol + 1}`,
                   }}
-                  className={`pointer-events-auto ${
-                    compact ? 'px-[1.5px]' : 'px-1'
-                  }`}
+                  className={`flex flex-col ${compact ? 'gap-[2px]' : 'gap-1'}`}
                 >
-                  {showBefore && cardDropBar}
-                  {isSpanning ? (
-                    <SpanningEventCard
-                      item={item}
-                      compact={compact}
-                      maxMonth={safeMonthCount}
-                      readOnly={readOnly}
-                      spanning
-                      onEdit={onEditItem}
-                      onResizeSpan={onResizeSpan}
-                      onUpdateAlign={onUpdateItemAlign}
-                      onDuplicate={onDuplicateItem}
-                      onCopy={onCopyItem}
-                      onDelete={onDeleteItem}
-                    />
-                  ) : (
-                    <SortableEventCard
-                      item={item}
-                      compact={compact}
-                      maxMonth={safeMonthCount}
-                      readOnly={readOnly}
-                      onEdit={onEditItem}
-                      onResizeSpan={onResizeSpan}
-                      onUpdateAlign={onUpdateItemAlign}
-                      onDuplicate={onDuplicateItem}
-                      onCopy={onCopyItem}
-                      onDelete={onDeleteItem}
-                    />
-                  )}
-                  {showAfter && cardDropBar}
+                  {island.bands.map((band, bandIdx) => {
+                    if (band.kind === 'spanning') {
+                      return (
+                        <div
+                          key={`span-band-${bandIdx}`}
+                          className="grid items-start"
+                          style={{ gridTemplateColumns: subTemplate }}
+                        >
+                          {band.items.map(({ item, startCol, endCol }) => {
+                            const localStart = startCol - island.startCol + 1;
+                            const localEnd = endCol - island.startCol + 1;
+                            const isOverThisCard =
+                              dropIndicator?.projectId === project.id &&
+                              dropIndicator?.overItemId === item.id;
+                            const showBefore =
+                              isOverThisCard &&
+                              dropIndicator?.position === 'before';
+                            const showAfter =
+                              isOverThisCard &&
+                              dropIndicator?.position === 'after';
+
+                            return (
+                              <div
+                                key={item.id}
+                                style={{
+                                  gridColumn: `${localStart} / ${localEnd + 1}`,
+                                }}
+                                className={`pointer-events-auto ${
+                                  compact ? 'px-[1.5px]' : 'px-1'
+                                }`}
+                              >
+                                {showBefore && cardDropBar}
+                                <SpanningEventCard
+                                  item={item}
+                                  compact={compact}
+                                  maxMonth={safeMonthCount}
+                                  readOnly={readOnly}
+                                  spanning
+                                  onEdit={onEditItem}
+                                  onResizeSpan={onResizeSpan}
+                                  onUpdateAlign={onUpdateItemAlign}
+                                  onDuplicate={onDuplicateItem}
+                                  onCopy={onCopyItem}
+                                  onDelete={onDeleteItem}
+                                />
+                                {showAfter && cardDropBar}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      );
+                    }
+
+                    return (
+                      <div
+                        key={`single-band-${bandIdx}`}
+                        className="grid items-start"
+                        style={{ gridTemplateColumns: subTemplate }}
+                      >
+                        {islandMonths.map((m) => {
+                          const colItems = band.byMonth[m];
+                          if (!colItems || colItems.length === 0) {
+                            return <div key={m} />;
+                          }
+                          return (
+                            <div
+                              key={m}
+                              className={`flex flex-col ${
+                                compact ? 'px-[1.5px] gap-[1px]' : 'px-1 gap-1'
+                              }`}
+                            >
+                              {colItems.map((item) => {
+                                const isOverThisCard =
+                                  dropIndicator?.projectId === project.id &&
+                                  dropIndicator?.overItemId === item.id;
+                                const showBefore =
+                                  isOverThisCard &&
+                                  dropIndicator?.position === 'before';
+                                const showAfter =
+                                  isOverThisCard &&
+                                  dropIndicator?.position === 'after';
+
+                                return (
+                                  <div
+                                    key={item.id}
+                                    className="pointer-events-auto"
+                                  >
+                                    {showBefore && cardDropBar}
+                                    <SortableEventCard
+                                      item={item}
+                                      compact={compact}
+                                      maxMonth={safeMonthCount}
+                                      readOnly={readOnly}
+                                      onEdit={onEditItem}
+                                      onResizeSpan={onResizeSpan}
+                                      onUpdateAlign={onUpdateItemAlign}
+                                      onDuplicate={onDuplicateItem}
+                                      onCopy={onCopyItem}
+                                      onDelete={onDeleteItem}
+                                    />
+                                    {showAfter && cardDropBar}
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    );
+                  })}
                 </div>
               );
             })}
