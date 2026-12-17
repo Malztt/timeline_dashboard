@@ -1000,54 +1000,12 @@ export function Toolbar({
 
             {openPopover === 'more' && (
               <div className="fixed sm:absolute left-2.5 right-2.5 sm:left-auto sm:right-0 top-[96px] sm:top-full sm:mt-2 z-50 sm:w-80 max-h-[75vh] overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-xl p-3.5 space-y-3.5 text-sm">
-                {/* Export Data: 1. Excel, 2. PDF, 3. Print */}
-                <div className="space-y-1.5">
-                  <div className="text-xs font-bold text-slate-500 uppercase tracking-wide">
-                    ส่งออกข้อมูล
-                  </div>
-                  <div className="space-y-1">
-                    <a
-                      href={`/api/export-excel?paper=${paperSize}&boardId=${encodeURIComponent(activeBoardId)}`}
-                      download={`Timeline-Dashboard-${paperLabel}.xlsx`}
-                      onClick={() => setOpenPopover(null)}
-                      className="w-full flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs font-semibold text-slate-800 hover:bg-emerald-50"
-                    >
-                      <FileSpreadsheet className="w-4 h-4 text-emerald-600" />
-                      Excel ({paperLabel})
-                    </a>
-                    <button
-                      type="button"
-                      disabled={exportingPdf}
-                      onClick={() => {
-                        setOpenPopover(null);
-                        onExportPdf();
-                      }}
-                      className="w-full flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs font-semibold text-slate-800 hover:bg-rose-50 disabled:opacity-60"
-                    >
-                      {exportingPdf ? (
-                        <Loader2 className="w-4 h-4 text-rose-600 animate-spin" />
-                      ) : (
-                        <FileDown className="w-4 h-4 text-rose-600" />
-                      )}
-                      {exportingPdf ? 'กำลังสร้าง PDF...' : `PDF (${paperLabel})`}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setOpenPopover(null);
-                        onPrint();
-                      }}
-                      className="w-full flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-100"
-                    >
-                      <Printer className="w-4 h-4 text-slate-700" />
-                      พิมพ์ ({paperLabel})
-                    </button>
-                  </div>
-                </div>
-
-                {/* Paper & Layout + Preview Print at bottom */}
-                <div className="border-t border-slate-100 pt-3 space-y-2">
-                  <div className="text-xs font-bold text-slate-500 uppercase tracking-wide">
+                {/* Paper & Layout + Preview Print (before Export) */}
+                <div className="space-y-2">
+                  <div className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-600 uppercase tracking-wide">
+                    <span className="inline-flex items-center justify-center w-5 h-5 rounded-md bg-emerald-100 text-emerald-600">
+                      <FileText className="w-3.5 h-3.5" />
+                    </span>
                     กระดาษ &amp; การจัดหน้า
                   </div>
                   <div className="grid grid-cols-2 gap-1.5">
@@ -1115,11 +1073,59 @@ export function Toolbar({
                       </>
                     ) : (
                       <>
-                        <FileText className="w-3.5 h-3.5" />
+                        <Eye className="w-3.5 h-3.5" />
                         พรีวิวพิมพ์ ({paperLabel})
                       </>
                     )}
                   </button>
+                </div>
+
+                {/* Export Data: 1. Excel, 2. PDF, 3. Print */}
+                <div className="border-t border-slate-100 pt-3 space-y-1.5">
+                  <div className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-600 uppercase tracking-wide">
+                    <span className="inline-flex items-center justify-center w-5 h-5 rounded-md bg-sky-100 text-sky-600">
+                      <Download className="w-3.5 h-3.5" />
+                    </span>
+                    ส่งออกข้อมูล
+                  </div>
+                  <div className="space-y-1">
+                    <a
+                      href={`/api/export-excel?paper=${paperSize}&boardId=${encodeURIComponent(activeBoardId)}`}
+                      download={`Timeline-Dashboard-${paperLabel}.xlsx`}
+                      onClick={() => setOpenPopover(null)}
+                      className="w-full flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs font-semibold text-slate-800 hover:bg-emerald-50"
+                    >
+                      <FileSpreadsheet className="w-4 h-4 text-emerald-600" />
+                      Excel ({paperLabel})
+                    </a>
+                    <button
+                      type="button"
+                      disabled={exportingPdf}
+                      onClick={() => {
+                        setOpenPopover(null);
+                        onExportPdf();
+                      }}
+                      className="w-full flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs font-semibold text-slate-800 hover:bg-rose-50 disabled:opacity-60"
+                    >
+                      {exportingPdf ? (
+                        <Loader2 className="w-4 h-4 text-rose-600 animate-spin" />
+                      ) : (
+                        <FileDown className="w-4 h-4 text-rose-600" />
+                      )}
+                      {exportingPdf ? 'กำลังสร้าง PDF...' : `PDF (${paperLabel})`}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setOpenPopover(null);
+                        onPrint();
+                      }}
+                      className="w-full flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-100"
+                    >
+                      <Printer className="w-4 h-4 text-slate-700" />
+                      พิมพ์ ({paperLabel})
+                    </button>
+                  </div>
                 </div>
 
                 {/* Whole-Board Formatting (hidden on mobile < md) */}
