@@ -1122,9 +1122,9 @@ export function Toolbar({
                   </button>
                 </div>
 
-                {/* Whole-Board Formatting */}
+                {/* Whole-Board Formatting (hidden on mobile < md) */}
                 <div
-                  className={`border-t border-slate-100 pt-3 space-y-2.5 ${
+                  className={`hidden md:block border-t border-slate-100 pt-3 space-y-2.5 ${
                     isLocked ? 'opacity-55 pointer-events-none' : ''
                   }`}
                 >
