@@ -95,6 +95,7 @@ export function TimelineHub({
   }, [boards, search]);
 
   const startRename = (board: BoardSummary) => {
+    if (board.isLocked) return;
     setEditingId(board.id);
     setDraftName(board.tabName);
   };

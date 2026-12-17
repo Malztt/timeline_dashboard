@@ -60,6 +60,7 @@ export function TimelineTabsBar({
   }, [menuOpen]);
 
   const startRename = (board: BoardSummary) => {
+    if (board.isLocked) return;
     setEditingId(board.id);
     setDraftName(board.tabName);
   };

@@ -483,6 +483,7 @@ export default function TimelineDashboardPage() {
                 .filter(Boolean)
                 .slice(0, 6),
               monthRange,
+              isLocked: Boolean(data.board.isLocked),
             },
           ]);
         }
@@ -576,6 +577,13 @@ export default function TimelineDashboardPage() {
       if (!isLocalDraggingRef.current && inFlightMutationsRef.current === 0) {
         setBoard(data.board);
         setProjects(data.projects);
+        setBoards((prev) =>
+          prev.map((b) =>
+            b.id === data.board.id
+              ? { ...b, isLocked: Boolean(data.board.isLocked) }
+              : b
+          )
+        );
       } else {
         pendingRemoteRefreshRef.current = true;
       }
@@ -600,7 +608,11 @@ export default function TimelineDashboardPage() {
 
   const handleRemoteBoardUpdated = useCallback(
     (event: BoardUpdatedEvent) => {
-      if (event.reason.startsWith('boards:')) {
+      if (
+        event.reason.startsWith('boards:') ||
+        event.reason === 'board:lock' ||
+        event.reason === 'board:unlock'
+      ) {
         void fetchBoardsList(false).then((nextList) => {
           if (
             viewRef.current === 'board' &&
@@ -616,9 +628,10 @@ export default function TimelineDashboardPage() {
           }
         });
         if (
-          viewRef.current !== 'board' ||
-          event.reason !== 'boards:rename' ||
-          event.boardId !== activeBoardIdRef.current
+          event.reason.startsWith('boards:') &&
+          (viewRef.current !== 'board' ||
+            event.reason !== 'boards:rename' ||
+            event.boardId !== activeBoardIdRef.current)
         ) {
           return;
         }
@@ -865,6 +878,14 @@ export default function TimelineDashboardPage() {
 
   const handleRenameBoard = useCallback(
     async (boardId: string, nextName: string) => {
+      const targetSummary = boardsRef.current.find((b) => b.id === boardId);
+      if (
+        targetSummary?.isLocked ||
+        (boardRef.current?.id === boardId && boardRef.current?.isLocked)
+      ) {
+        pushToast('error', 'แท็บนี้ถูกล็อกอยู่ กรุณาปลดล็อกก่อนเปลี่ยนชื่อ');
+        return;
+      }
       const prevBoards = boardsRef.current;
       const prevBoard = boardRef.current;
       setBoards((prev) =>
@@ -903,6 +924,10 @@ export default function TimelineDashboardPage() {
 
   const handleRequestDeleteBoard = useCallback(
     (target: BoardSummary) => {
+      if (target.isLocked) {
+        pushToast('error', 'แท็บนี้ถูกล็อกอยู่ กรุณาปลดล็อกก่อนลบ');
+        return;
+      }
       if (boardsRef.current.length <= 1) return;
       setConfirmDialog({
         title: `ลบหน้า Timeline "${target.tabName}"?`,
