@@ -39,11 +39,12 @@ import {
 import { TimelineHub } from '@/components/TimelineHub';
 import { TimelineTabsBar } from '@/components/TimelineTabsBar';
 import { Toolbar, type ViewMode } from '@/components/Toolbar';
-import type {
-  BoardWidthMode,
-  ColumnWidthMode,
-  PaperSize,
-  PrintLayoutMode,
+import {
+  DEFAULT_BOARD_ZOOM,
+  clampBoardZoom,
+  type ColumnWidthMode,
+  type PaperSize,
+  type PrintLayoutMode,
 } from '@/components/ui-utils';
 import { exportSheetsToPdf } from '@/lib/pdf-client';
 import {
@@ -165,10 +166,41 @@ export default function TimelineDashboardPage() {
   const [switchingBoard, setSwitchingBoard] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
 
-  // View & Print state
+  // View & Print state (100% = Fit Screen, default 140% = Wide Horizontal Scroll)
   const [viewMode, setViewMode] = useState<ViewMode>('edit');
-  const [boardWidthMode, setBoardWidthMode] = useState<BoardWidthMode>('scroll');
+  const [zoomPercent, setZoomPercent] = useState<number>(DEFAULT_BOARD_ZOOM);
   const [columnWidthMode, setColumnWidthMode] = useState<ColumnWidthMode>('auto');
+
+  const handleZoomPercentChange = useCallback(
+    (next: number | ((prev: number) => number)) => {
+      setZoomPercent((prev) => {
+        const resolved = clampBoardZoom(
+          typeof next === 'function' ? next(prev) : next
+        );
+        try {
+          window.localStorage.setItem('timeline_board_zoom_v2', String(resolved));
+        } catch {
+          // ignore storage errors
+        }
+        return resolved;
+      });
+    },
+    []
+  );
+
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem('timeline_board_zoom_v2');
+      if (saved) {
+        const parsed = Number(saved);
+        if (Number.isFinite(parsed)) {
+          setZoomPercent(clampBoardZoom(parsed));
+        }
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
   const [paperSize, setPaperSize] = useState<PaperSize>('a3');
   const [printLayoutMode, setPrintLayoutMode] = useState<PrintLayoutMode>('fit1');
   const [fitScale, setFitScale] = useState(1);
@@ -2169,7 +2201,9 @@ export default function TimelineDashboardPage() {
         } as React.CSSProperties
       }
       className={`min-h-screen bg-slate-100 print:bg-white ${
-        viewMode === 'edit' && !isPrinting ? 'md:min-w-fit' : ''
+        viewMode === 'edit' && !isPrinting && zoomPercent > 100
+          ? 'md:min-w-fit'
+          : ''
       }`}
     >
       {/* Dynamic @page size injection for A3 Landscape vs A4 Landscape */}
@@ -2197,7 +2231,7 @@ export default function TimelineDashboardPage() {
         <Toolbar
           activeBoardId={activeBoardId}
           viewMode={viewMode}
-          boardWidthMode={boardWidthMode}
+          zoomPercent={zoomPercent}
           columnWidthMode={columnWidthMode}
           paperSize={paperSize}
           printLayoutMode={printLayoutMode}
@@ -2225,7 +2259,7 @@ export default function TimelineDashboardPage() {
           onUndo={handleUndo}
           onRedo={handleRedo}
           onChangeViewMode={setViewMode}
-          onChangeBoardWidthMode={setBoardWidthMode}
+          onChangeZoomPercent={handleZoomPercentChange}
           onChangeColumnWidthMode={setColumnWidthMode}
           onChangePaperSize={setPaperSize}
           onChangePrintLayoutMode={setPrintLayoutMode}
@@ -2302,7 +2336,7 @@ export default function TimelineDashboardPage() {
             board={board}
             projects={projects}
             viewMode={viewMode}
-            boardWidthMode={boardWidthMode}
+            zoomPercent={zoomPercent}
             columnWidthMode={columnWidthMode}
             paperSize={paperSize}
             printLayoutMode={printLayoutMode}
@@ -2311,6 +2345,7 @@ export default function TimelineDashboardPage() {
             searchQuery={searchQuery}
             projectFilter={projectFilter}
             onFitMetricsChange={handleFitMetricsChange}
+            onChangeZoomPercent={handleZoomPercentChange}
             onRegisterExportTargets={registerExportTargets}
             onUpdateBoard={handleUpdateBoard}
             onEditProject={handleOpenEditProject}

@@ -61,11 +61,12 @@ import {
 } from './ProjectRow';
 import type { ViewMode } from './Toolbar';
 import {
+  BOARD_ZOOM_STEP,
   PAPER_METRICS,
   buildMonthGridTemplate,
+  clampBoardZoom,
   computeMonthColumnWeights,
   parseCellDroppableId,
-  type BoardWidthMode,
   type ColumnWidthMode,
   type PaperSize,
   type PrintLayoutMode,
@@ -83,7 +84,7 @@ interface TimelineBoardProps {
   board: BoardSettings;
   projects: ProjectWithItems[];
   viewMode: ViewMode;
-  boardWidthMode: BoardWidthMode;
+  zoomPercent: number;
   columnWidthMode: ColumnWidthMode;
   paperSize: PaperSize;
   printLayoutMode: PrintLayoutMode;
@@ -92,6 +93,7 @@ interface TimelineBoardProps {
   searchQuery: string;
   projectFilter: string;
   onFitMetricsChange: (metrics: { fitScale: number; pageCount: number }) => void;
+  onChangeZoomPercent?: (updater: number | ((prev: number) => number)) => void;
   onRegisterExportTargets?: (getter: () => HTMLElement[]) => void;
   onUpdateBoard: (patch: Partial<BoardSettings>) => Promise<void> | void;
   onEditProject: (project: ProjectWithItems) => void;
@@ -273,7 +275,7 @@ export function TimelineBoard({
   board,
   projects,
   viewMode,
-  boardWidthMode,
+  zoomPercent,
   columnWidthMode,
   paperSize,
   printLayoutMode,
@@ -282,6 +284,7 @@ export function TimelineBoard({
   searchQuery,
   projectFilter,
   onFitMetricsChange,
+  onChangeZoomPercent,
   onRegisterExportTargets,
   onUpdateBoard,
   onEditProject,
@@ -388,32 +391,59 @@ export function TimelineBoard({
   const projectFontScaleFactor = projectFontScalePct / 100;
   const persistedLeftColWidth = normalizeLeftColWidth(board.leftColWidth);
   const effectiveLeftColWidth = draftLeftColWidth ?? persistedLeftColWidth;
-  const isWideScrollMode = !compact && boardWidthMode === 'scroll';
-  const scrollCanvasWidthCss = `max(100%, calc(${monthCount} * 9.5rem + 18rem))`;
-  const fontKey = `${fontOption.id}:${fontScalePct}:${projectFontScalePct}:${effectiveLeftColWidth}:${isWideScrollMode ? 'wide' : 'fit'}`;
+  const normalizedZoom = clampBoardZoom(zoomPercent);
+  const zoomFactor = normalizedZoom / 100;
+  // 100% = Fit to screen width; >100% = Wide horizontal scroll with frozen left column
+  const isWideScrollMode = !compact && normalizedZoom > 100;
+  const editCanvasWidthCss =
+    normalizedZoom > 100
+      ? `calc((100vw - 3rem) * ${zoomFactor})`
+      : normalizedZoom < 100
+        ? `${normalizedZoom}%`
+        : undefined;
+  const fontKey = `${fontOption.id}:${fontScalePct}:${projectFontScalePct}:${effectiveLeftColWidth}:${normalizedZoom}`;
   const boardFontStyle = useMemo(
     () =>
       ({
         fontFamily: fontOption.cssFamily,
         '--board-font-scale': compact
           ? String(fontScaleFactor)
-          : isWideScrollMode
-            ? `calc(${fontScaleFactor} * var(--screen-edit-boost, 1.22))`
-            : `calc(${fontScaleFactor} * var(--screen-fit-boost, 1))`,
+          : `calc(${fontScaleFactor} * var(--screen-fit-boost, 1) * ${zoomFactor})`,
         '--board-project-font-scale': compact
           ? String(projectFontScaleFactor)
-          : isWideScrollMode
-            ? `calc(${projectFontScaleFactor} * var(--screen-edit-boost, 1.22))`
-            : `calc(${projectFontScaleFactor} * var(--screen-fit-boost, 1))`,
+          : `calc(${projectFontScaleFactor} * var(--screen-fit-boost, 1) * ${zoomFactor})`,
       }) as React.CSSProperties,
     [
       fontOption.cssFamily,
       fontScaleFactor,
       projectFontScaleFactor,
       compact,
-      isWideScrollMode,
+      zoomFactor,
     ]
   );
+
+  // Smooth Ctrl/Cmd + Wheel (and trackpad pinch-to-zoom) support in Edit Mode
+  const wheelZoomAccumRef = useRef(0);
+  useEffect(() => {
+    if (compact || !onChangeZoomPercent) return;
+    const handleWheel = (e: WheelEvent) => {
+      if (!e.ctrlKey && !e.metaKey) return;
+      e.preventDefault();
+      wheelZoomAccumRef.current += -e.deltaY;
+      if (Math.abs(wheelZoomAccumRef.current) >= 24) {
+        const direction = wheelZoomAccumRef.current > 0 ? 1 : -1;
+        wheelZoomAccumRef.current = 0;
+        onChangeZoomPercent((prev) =>
+          clampBoardZoom(prev + direction * BOARD_ZOOM_STEP)
+        );
+      }
+    };
+    window.addEventListener('wheel', handleWheel, { passive: false });
+    return () => {
+      window.removeEventListener('wheel', handleWheel);
+      wheelZoomAccumRef.current = 0;
+    };
+  }, [compact, onChangeZoomPercent]);
 
   // Draggable resize handlers for the leftmost Timeline column (10%..30%, double-click resets to 15%)
   const handleLeftColResizePointerDown = (
@@ -681,6 +711,7 @@ export function TimelineBoard({
     monthGridTemplate,
     isPrinting,
     onFitMetricsChange,
+  onChangeZoomPercent,
   ]);
 
   // Measure actual rendered row heights & per-sheet heights in Multi-Page compact mode
@@ -1372,15 +1403,18 @@ export function TimelineBoard({
   // Preview & Real Print Mode — Fit-on-1-Page ("พอดี 1 ใบ") OR Multi-Page ("แยกหน้า")
   // =========================================================================
   if (isPreview || isPrinting) {
-    const scaledSheetWidth = Math.round(paper.widthPx * viewportScale);
-    const scaledFitOneHeight = Math.round(paper.heightPx * viewportScale);
+    const effectivePreviewScale = isPrinting ? 1 : viewportScale;
+    const scaledSheetWidth = Math.round(paper.widthPx * effectivePreviewScale);
+    const scaledFitOneHeight = Math.round(
+      paper.heightPx * effectivePreviewScale
+    );
 
     // ----- Mode A: Fit-on-1-Page ("พอดี 1 ใบ") -----
     if (printLayoutMode === 'fit1') {
       return (
         <div
           ref={previewContainerRef}
-          className="a3-print-outer w-full max-w-[100vw] overflow-x-hidden min-h-[calc(100vh-100px)] bg-slate-300/75 py-5 px-3 sm:px-4 flex flex-col items-center"
+          className="a3-print-outer w-full max-w-[100vw] overflow-x-auto min-h-[calc(100vh-100px)] bg-slate-300/75 py-5 px-3 sm:px-4"
         >
           {/* Top Info Strip + Print Dialog Reminder (hidden on print) */}
           <div className="no-print print:hidden mb-3 flex flex-col items-center gap-1 text-center">
@@ -1403,7 +1437,7 @@ export function TimelineBoard({
 
           {/* Screen-only viewport-fitted wrapper (reset to 100% width / transform:none on @media print) */}
           <div
-            className="a3-print-sheet relative bg-white shadow-2xl border border-slate-400/60 overflow-hidden"
+            className="a3-print-sheet relative mx-auto bg-white shadow-2xl border border-slate-400/60 overflow-hidden"
             style={
               isPrinting
                 ? undefined
@@ -1422,7 +1456,7 @@ export function TimelineBoard({
                       width: `${paper.widthPx}px`,
                       height: `${paper.heightPx}px`,
                       transformOrigin: 'top left',
-                      transform: `scale(${viewportScale})`,
+                      transform: `scale(${effectivePreviewScale})`,
                     }
               }
             >
@@ -1531,7 +1565,7 @@ export function TimelineBoard({
     return (
       <div
         ref={previewContainerRef}
-        className="a3-print-outer w-full max-w-[100vw] overflow-x-hidden min-h-[calc(100vh-100px)] bg-slate-300/75 py-5 px-3 sm:px-4 flex flex-col items-center"
+        className="a3-print-outer w-full max-w-[100vw] overflow-x-auto min-h-[calc(100vh-100px)] bg-slate-300/75 py-5 px-3 sm:px-4"
       >
         {/* Top Info Strip + Helpful Print Dialog Reminder (hidden on print) */}
         <div className="no-print print:hidden mb-3 flex flex-col items-center gap-1 text-center">
@@ -1556,7 +1590,7 @@ export function TimelineBoard({
         </div>
 
         {/* Render each sheet cleanly */}
-        <div className="w-full flex flex-col items-center gap-4 print:block print:gap-0">
+        <div className="min-w-fit mx-auto flex flex-col items-center gap-4 print:block print:gap-0">
           {pageGroups.map((group, pageIdx) => {
             const isFirstPage = pageIdx === 0;
             const isLastPage = pageIdx === pageGroups.length - 1;
@@ -1567,7 +1601,9 @@ export function TimelineBoard({
                 : 0;
             const isOverflow = usagePct > 100;
             const displayHeightPx = Math.max(paper.heightPx, measuredH);
-            const scaledHeightPx = Math.round(displayHeightPx * viewportScale);
+            const scaledHeightPx = Math.round(
+              displayHeightPx * effectivePreviewScale
+            );
 
             const breakPositionInList = effectiveBreakIndices.indexOf(group.startIndex);
             const prevBreakIndex =
@@ -1648,7 +1684,7 @@ export function TimelineBoard({
                             width: `${paper.widthPx}px`,
                             minHeight: `${paper.heightPx}px`,
                             transformOrigin: 'top left',
-                            transform: `scale(${viewportScale})`,
+                            transform: `scale(${effectivePreviewScale})`,
                           }
                     }
                   >
@@ -1796,10 +1832,10 @@ export function TimelineBoard({
       >
         <div
           style={
-            isWideScrollMode ? { width: scrollCanvasWidthCss } : undefined
+            editCanvasWidthCss ? { width: editCanvasWidthCss } : undefined
           }
           className={`a3-print-sheet mx-auto shadow-md rounded-md overflow-visible bg-white ${
-            isWideScrollMode ? '' : 'min-w-[1280px] max-w-full'
+            editCanvasWidthCss ? '' : 'w-full'
           }`}
         >
         <div className="a3-print-scaler">

@@ -57,7 +57,19 @@ export const A3_SAFE_HEIGHT_PX = PAPER_METRICS.a3.safeHeightPx;
 export const MIN_A3_SCALE = 0.7;
 
 export type ColumnWidthMode = 'auto' | 'equal';
-export type BoardWidthMode = 'scroll' | 'fit';
+
+export const DEFAULT_BOARD_ZOOM = 140;
+export const MIN_BOARD_ZOOM = 50;
+export const MAX_BOARD_ZOOM = 200;
+export const BOARD_ZOOM_STEP = 10;
+export const BOARD_ZOOM_PRESETS = [
+  50, 60, 70, 80, 90, 100, 110, 120, 130, 140, 150, 175, 200,
+];
+
+export function clampBoardZoom(value: number): number {
+  if (!Number.isFinite(value)) return DEFAULT_BOARD_ZOOM;
+  return Math.min(MAX_BOARD_ZOOM, Math.max(MIN_BOARD_ZOOM, Math.round(value)));
+}
 
 const THAI_COMBINING_MARKS_RE = /[\u0E31\u0E34-\u0E3A\u0E47-\u0E4E]/g;
 

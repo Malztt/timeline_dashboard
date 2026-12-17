@@ -3,8 +3,10 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   ChevronDown,
+  Columns3,
   Download,
   Edit3,
+  Eye,
   FileDown,
   FileSpreadsheet,
   FileText,
@@ -13,17 +15,20 @@ import {
   Lock,
   LockOpen,
   MoreHorizontal,
+  Palette,
   Plus,
   Printer,
   Redo2,
   RotateCcw,
   Scissors,
   Search,
-  SlidersHorizontal,
+  Sparkles,
   Type,
   Undo2,
   Upload,
   X,
+  ZoomIn,
+  ZoomOut,
 } from 'lucide-react';
 import {
   BOARD_FONT_OPTIONS,
@@ -39,16 +44,20 @@ import type {
   TimelineItem,
 } from '@/types/timeline';
 import type { PresenceUser, SyncConnectionMode } from '@/types/realtime';
-import type {
-  BoardWidthMode,
-  ColumnWidthMode,
-  PaperSize,
-  PrintLayoutMode,
+import {
+  BOARD_ZOOM_PRESETS,
+  BOARD_ZOOM_STEP,
+  MAX_BOARD_ZOOM,
+  MIN_BOARD_ZOOM,
+  clampBoardZoom,
+  type ColumnWidthMode,
+  type PaperSize,
+  type PrintLayoutMode,
 } from './ui-utils';
 
 export type ViewMode = 'edit' | 'preview';
 
-type OpenPopover = null | 'search' | 'view' | 'page' | 'data' | 'more';
+type OpenPopover = null | 'search' | 'view' | 'data' | 'more';
 
 const FONT_SCALE_OPTIONS = Array.from(
   {
@@ -61,7 +70,7 @@ const FONT_SCALE_OPTIONS = Array.from(
 interface ToolbarProps {
   activeBoardId: string;
   viewMode: ViewMode;
-  boardWidthMode: BoardWidthMode;
+  zoomPercent: number;
   columnWidthMode: ColumnWidthMode;
   paperSize: PaperSize;
   printLayoutMode: PrintLayoutMode;
@@ -89,7 +98,7 @@ interface ToolbarProps {
   onUndo?: () => void;
   onRedo?: () => void;
   onChangeViewMode: (mode: ViewMode) => void;
-  onChangeBoardWidthMode: (mode: BoardWidthMode) => void;
+  onChangeZoomPercent: (zoom: number) => void;
   onChangeColumnWidthMode: (mode: ColumnWidthMode) => void;
   onChangePaperSize: (paper: PaperSize) => void;
   onChangePrintLayoutMode: (mode: PrintLayoutMode) => void;
@@ -111,7 +120,7 @@ interface ToolbarProps {
 export function Toolbar({
   activeBoardId,
   viewMode,
-  boardWidthMode,
+  zoomPercent,
   columnWidthMode,
   paperSize,
   printLayoutMode,
@@ -139,7 +148,7 @@ export function Toolbar({
   onUndo,
   onRedo,
   onChangeViewMode,
-  onChangeBoardWidthMode,
+  onChangeZoomPercent,
   onChangeColumnWidthMode,
   onChangePaperSize,
   onChangePrintLayoutMode,
@@ -175,6 +184,10 @@ export function Toolbar({
   )
     ? FONT_SCALE_OPTIONS
     : [...FONT_SCALE_OPTIONS, normalizedProjectFontScale].sort((a, b) => a - b);
+  const normalizedZoom = clampBoardZoom(zoomPercent);
+  const zoomSelectOptions = BOARD_ZOOM_PRESETS.includes(normalizedZoom)
+    ? BOARD_ZOOM_PRESETS
+    : [...BOARD_ZOOM_PRESETS, normalizedZoom].sort((a, b) => a - b);
   const hasActiveFilter =
     searchQuery.trim().length > 0 || projectFilter !== 'all';
 
@@ -327,6 +340,70 @@ export function Toolbar({
 
         {/* Right: Clear Grouped Menus + Primary Export/Print Actions */}
         <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          {/* Zoom Controls (Edit Mode: 100% = Fit Screen, >100% = Wide Horizontal Scroll) */}
+          {viewMode === 'edit' && (
+            <div
+              data-zoom-controls="true"
+              className="hidden md:inline-flex items-center rounded-lg border border-slate-300 bg-white overflow-hidden"
+              title="ซูมเข้า-ออกตาราง (100% = พอดีหน้าจอ · >100% = ขยายกว้างเลื่อนซ้าย-ขวา · รองรับ Ctrl/Cmd + ล้อเมาส์)"
+            >
+              <button
+                type="button"
+                disabled={normalizedZoom <= MIN_BOARD_ZOOM}
+                onClick={() =>
+                  onChangeZoomPercent(
+                    clampBoardZoom(normalizedZoom - BOARD_ZOOM_STEP)
+                  )
+                }
+                aria-label="ซูมออก"
+                title={`ซูมออก (-${BOARD_ZOOM_STEP}%)`}
+                className="inline-flex items-center justify-center px-2 py-2 text-slate-700 hover:bg-slate-100 disabled:opacity-35 disabled:hover:bg-transparent border-r border-slate-200 transition-colors"
+              >
+                <ZoomOut className="w-4 h-4" />
+              </button>
+              <select
+                value={normalizedZoom}
+                onChange={(e) =>
+                  onChangeZoomPercent(clampBoardZoom(Number(e.target.value)))
+                }
+                aria-label="ระดับการซูม"
+                title="เลือกระดับการซูม (100% = พอดีหน้าจอ)"
+                className="bg-transparent px-1.5 py-1.5 text-xs sm:text-sm font-semibold text-slate-800 focus:outline-none cursor-pointer text-center"
+              >
+                {zoomSelectOptions.map((pct) => (
+                  <option key={pct} value={pct}>
+                    {pct === 100 ? '100% (พอดีจอ)' : `${pct}%`}
+                  </option>
+                ))}
+              </select>
+              <button
+                type="button"
+                disabled={normalizedZoom >= MAX_BOARD_ZOOM}
+                onClick={() =>
+                  onChangeZoomPercent(
+                    clampBoardZoom(normalizedZoom + BOARD_ZOOM_STEP)
+                  )
+                }
+                aria-label="ซูมเข้า"
+                title={`ซูมเข้า (+${BOARD_ZOOM_STEP}%)`}
+                className="inline-flex items-center justify-center px-2 py-2 text-slate-700 hover:bg-slate-100 disabled:opacity-35 disabled:hover:bg-transparent border-l border-slate-200 transition-colors"
+              >
+                <ZoomIn className="w-4 h-4" />
+              </button>
+              {normalizedZoom !== 100 && (
+                <button
+                  type="button"
+                  onClick={() => onChangeZoomPercent(100)}
+                  aria-label="พอดีหน้าจอ (100%)"
+                  title="ตั้งเป็น 100% (พอดีหน้าจอ เห็นครบทุกเดือน)"
+                  className="px-2 py-2 text-xs font-semibold text-sky-700 bg-sky-50 hover:bg-sky-100 border-l border-slate-200 transition-colors whitespace-nowrap"
+                >
+                  พอดีจอ
+                </button>
+              )}
+            </div>
+          )}
+
           {/* 0. Undo / Redo (hidden when tab is locked) */}
           {!isLocked && (onUndo || onRedo) && (
             <div className="inline-flex items-center rounded-lg border border-slate-300 bg-white overflow-hidden">
@@ -480,20 +557,24 @@ export function Toolbar({
             </button>
           )}
 
-          {/* 2. View & Font Settings Popover (shown on lg+) */}
+          {/* 2. Unified Table Formatting, Fonts & Paper Setup Popover (shown on lg+) */}
           <div className="relative hidden lg:block">
             <button
               type="button"
               onClick={() => togglePopover('view')}
               aria-expanded={openPopover === 'view'}
-              className={`inline-flex items-center gap-1.5 rounded-lg border px-3.5 py-2 text-sm font-semibold transition-colors ${
+              title="ปรับฟอนต์ คอลัมน์ ขนาดกระดาษ และพรีวิวพิมพ์"
+              className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-sm font-semibold transition-colors ${
                 openPopover === 'view'
-                  ? 'border-sky-400 bg-sky-50 text-sky-900'
+                  ? 'border-violet-400 bg-violet-50 text-violet-900'
                   : 'border-slate-300 bg-white hover:bg-slate-50 text-slate-700'
               }`}
             >
-              <SlidersHorizontal className="w-4 h-4" />
-              มุมมอง &amp; ฟอนต์
+              <Palette className="w-4 h-4 text-violet-500" />
+              <span>รูปแบบ &amp; กระดาษ</span>
+              <span className="rounded-md bg-violet-100/80 px-1.5 py-0.5 text-[11px] font-bold text-violet-700">
+                {paperLabel}
+              </span>
               <ChevronDown
                 className={`w-4 h-4 text-slate-400 transition-transform ${
                   openPopover === 'view' ? 'rotate-180' : ''
@@ -502,53 +583,18 @@ export function Toolbar({
             </button>
 
             {openPopover === 'view' && (
-              <div className="absolute right-0 top-full mt-2 z-50 w-80 sm:w-96 rounded-xl border border-slate-200 bg-white shadow-xl p-4 space-y-4">
-                {viewMode === 'edit' && (
-                  <div>
-                    <div className="text-xs font-bold text-slate-500 uppercase tracking-wide mb-1.5">
-                      มุมมองหน้าจอ
-                    </div>
-                    <div className="grid grid-cols-2 gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => onChangeBoardWidthMode('scroll')}
-                        className={`rounded-lg border p-2.5 text-left transition-all ${
-                          boardWidthMode === 'scroll'
-                            ? 'border-sky-500 bg-sky-50 text-sky-900 ring-1 ring-sky-500/30'
-                            : 'border-slate-200 bg-white hover:bg-slate-50 text-slate-700'
-                        }`}
-                      >
-                        <div className="text-sm font-semibold">ขยายกว้าง</div>
-                        <div className="text-xs text-slate-500 mt-0.5">
-                          เลื่อนซ้าย-ขวาอ่านง่าย
-                        </div>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => onChangeBoardWidthMode('fit')}
-                        className={`rounded-lg border p-2.5 text-left transition-all ${
-                          boardWidthMode === 'fit'
-                            ? 'border-sky-500 bg-sky-50 text-sky-900 ring-1 ring-sky-500/30'
-                            : 'border-slate-200 bg-white hover:bg-slate-50 text-slate-700'
-                        }`}
-                      >
-                        <div className="text-sm font-semibold">พอดีหน้าจอ</div>
-                        <div className="text-xs text-slate-500 mt-0.5">
-                          เห็นครบ 12 เดือนในจอเดียว
-                        </div>
-                      </button>
-                    </div>
-                  </div>
-                )}
-
+              <div className="absolute right-0 top-full mt-2 z-50 w-80 sm:w-[410px] max-h-[82vh] overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-xl p-4 space-y-4">
                 <div
-                  className={`${
-                    viewMode === 'edit' ? 'border-t border-slate-100 pt-3.5' : ''
-                  } space-y-3 ${isLocked ? 'opacity-55 pointer-events-none' : ''}`}
+                  className={`space-y-3 ${
+                    isLocked ? 'opacity-55 pointer-events-none' : ''
+                  }`}
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-bold text-slate-500 uppercase tracking-wide">
-                      จัดรูปแบบทั้งตาราง
+                    <span className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-600 uppercase tracking-wide">
+                      <span className="inline-flex items-center justify-center w-5 h-5 rounded-md bg-violet-100 text-violet-600">
+                        <Sparkles className="w-3.5 h-3.5" />
+                      </span>
+                      จัดรูปแบบตาราง &amp; ฟอนต์
                     </span>
                     {isLocked && (
                       <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-700">
@@ -560,7 +606,8 @@ export function Toolbar({
 
                   {/* Month Column Width */}
                   <div>
-                    <div className="text-xs font-semibold text-slate-600 mb-1.5">
+                    <div className="inline-flex items-center gap-1 text-xs font-semibold text-slate-600 mb-1.5">
+                      <Columns3 className="w-3.5 h-3.5 text-sky-500" />
                       ความกว้างคอลัมน์เดือน
                     </div>
                     <div className="grid grid-cols-2 gap-1.5">
@@ -737,43 +784,26 @@ export function Toolbar({
                     </div>
                   </div>
                 </div>
-              </div>
-            )}
-          </div>
 
-          {/* 3. Page Setup Popover (shown on lg+) */}
-          <div className="relative hidden lg:block">
-            <button
-              type="button"
-              onClick={() => togglePopover('page')}
-              aria-expanded={openPopover === 'page'}
-              className={`inline-flex items-center gap-1.5 rounded-lg border px-3.5 py-2 text-sm font-semibold transition-colors ${
-                openPopover === 'page'
-                  ? 'border-emerald-400 bg-emerald-50 text-emerald-900'
-                  : 'border-slate-300 bg-white hover:bg-slate-50 text-slate-700'
-              }`}
-              title="ตั้งค่าขนาดกระดาษและการจัดหน้าสำหรับพิมพ์และ PDF"
-            >
-              <FileText className="w-4 h-4 text-slate-500" />
-              กระดาษ: {paperLabel} · {layoutShortLabel}
-              <ChevronDown
-                className={`w-4 h-4 text-slate-400 transition-transform ${
-                  openPopover === 'page' ? 'rotate-180' : ''
-                }`}
-              />
-            </button>
-
-            {openPopover === 'page' && (
-              <div className="absolute right-0 top-full mt-2 z-50 w-80 rounded-xl border border-slate-200 bg-white shadow-xl p-4 space-y-4">
-                <div>
-                  <div className="text-xs font-bold text-slate-500 uppercase tracking-wide mb-1.5">
-                    ขนาดกระดาษ (แนวนอน)
+                {/* Paper Setup & Print Preview Section (merged) */}
+                <div className="border-t border-slate-100 pt-3.5 space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-600 uppercase tracking-wide">
+                      <span className="inline-flex items-center justify-center w-5 h-5 rounded-md bg-emerald-100 text-emerald-600">
+                        <FileText className="w-3.5 h-3.5" />
+                      </span>
+                      หน้ากระดาษ &amp; การพิมพ์
+                    </span>
+                    <span className="text-[11px] font-semibold text-slate-400">
+                      {paperLabel} · {layoutShortLabel}
+                    </span>
                   </div>
+
                   <div className="grid grid-cols-2 gap-1.5">
                     <button
                       type="button"
                       onClick={() => onChangePaperSize('a3')}
-                      className={`rounded-lg border p-2.5 text-left transition-all ${
+                      className={`rounded-lg border p-2 text-left transition-all ${
                         paperSize === 'a3'
                           ? 'border-sky-500 bg-sky-50 text-sky-900 ring-1 ring-sky-500/30'
                           : 'border-slate-200 bg-white hover:bg-slate-50 text-slate-700'
@@ -787,7 +817,7 @@ export function Toolbar({
                     <button
                       type="button"
                       onClick={() => onChangePaperSize('a4')}
-                      className={`rounded-lg border p-2.5 text-left transition-all ${
+                      className={`rounded-lg border p-2 text-left transition-all ${
                         paperSize === 'a4'
                           ? 'border-sky-500 bg-sky-50 text-sky-900 ring-1 ring-sky-500/30'
                           : 'border-slate-200 bg-white hover:bg-slate-50 text-slate-700'
@@ -799,17 +829,12 @@ export function Toolbar({
                       </div>
                     </button>
                   </div>
-                </div>
 
-                <div>
-                  <div className="text-xs font-bold text-slate-500 uppercase tracking-wide mb-1.5">
-                    การจัดหน้าพิมพ์ / PDF
-                  </div>
                   <div className="grid grid-cols-2 gap-1.5">
                     <button
                       type="button"
                       onClick={() => onChangePrintLayoutMode('fit1')}
-                      className={`rounded-lg border p-2.5 text-left transition-all ${
+                      className={`rounded-lg border p-2 text-left transition-all ${
                         printLayoutMode === 'fit1'
                           ? 'border-emerald-500 bg-emerald-50 text-emerald-900 ring-1 ring-emerald-500/30'
                           : 'border-slate-200 bg-white hover:bg-slate-50 text-slate-700'
@@ -823,7 +848,7 @@ export function Toolbar({
                     <button
                       type="button"
                       onClick={() => onChangePrintLayoutMode('multipage')}
-                      className={`rounded-lg border p-2.5 text-left transition-all ${
+                      className={`rounded-lg border p-2 text-left transition-all ${
                         printLayoutMode === 'multipage'
                           ? 'border-sky-500 bg-sky-50 text-sky-900 ring-1 ring-sky-500/30'
                           : 'border-slate-200 bg-white hover:bg-slate-50 text-slate-700'
@@ -835,10 +860,8 @@ export function Toolbar({
                       </div>
                     </button>
                   </div>
-                </div>
 
-                {/* Preview Print Toggle at the bottom of Page Setup */}
-                <div className="border-t border-slate-100 pt-3">
+                  {/* Preview Print Toggle */}
                   <button
                     type="button"
                     onClick={() => {
@@ -858,7 +881,7 @@ export function Toolbar({
                       </>
                     ) : (
                       <>
-                        <FileText className="w-4 h-4" />
+                        <Eye className="w-4 h-4" />
                         พรีวิวพิมพ์ ({paperLabel})
                       </>
                     )}
@@ -868,7 +891,7 @@ export function Toolbar({
             )}
           </div>
 
-          {/* 4. Export Data Popover (1. Excel, 2. PDF, 3. Print) */}
+          {/* 3. Export Data Popover (1. Excel, 2. PDF, 3. Print) */}
           <div className="relative hidden lg:block">
             <button
               type="button"
@@ -1099,44 +1122,15 @@ export function Toolbar({
                   </button>
                 </div>
 
-                {/* View & Whole-Board Formatting */}
-                <div className="border-t border-slate-100 pt-3 space-y-2.5">
+                {/* Whole-Board Formatting */}
+                <div
+                  className={`border-t border-slate-100 pt-3 space-y-2.5 ${
+                    isLocked ? 'opacity-55 pointer-events-none' : ''
+                  }`}
+                >
                   <div className="text-xs font-bold text-slate-500 uppercase tracking-wide">
-                    มุมมองหน้าจอ
+                    รูปแบบตาราง
                   </div>
-                  <div className="grid grid-cols-2 gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => onChangeBoardWidthMode('scroll')}
-                      className={`rounded-lg border px-2.5 py-1.5 text-xs font-semibold ${
-                        boardWidthMode === 'scroll'
-                          ? 'border-sky-500 bg-sky-50 text-sky-900'
-                          : 'border-slate-200 text-slate-700'
-                      }`}
-                    >
-                      ขยายกว้าง
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => onChangeBoardWidthMode('fit')}
-                      className={`rounded-lg border px-2.5 py-1.5 text-xs font-semibold ${
-                        boardWidthMode === 'fit'
-                          ? 'border-sky-500 bg-sky-50 text-sky-900'
-                          : 'border-slate-200 text-slate-700'
-                      }`}
-                    >
-                      พอดีหน้าจอ
-                    </button>
-                  </div>
-
-                  <div
-                    className={`border-t border-slate-100 pt-2.5 space-y-2.5 ${
-                      isLocked ? 'opacity-55 pointer-events-none' : ''
-                    }`}
-                  >
-                    <div className="text-xs font-bold text-slate-500 uppercase tracking-wide">
-                      จัดรูปแบบทั้งตาราง
-                    </div>
                     <div className="grid grid-cols-2 gap-1.5">
                       <button
                         type="button"
@@ -1220,7 +1214,6 @@ export function Toolbar({
                     </div>
                   </div>
                 </div>
-              </div>
             )}
           </div>
         </div>
