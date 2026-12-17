@@ -1205,16 +1205,16 @@ export function TimelineBoard({
   };
 
   // Reusable 13-Column Table Header Row (used on Edit Mode and repeated on EVERY A3 Page!)
-  const renderTableHeaderRow = (allowEdit: boolean) => (
+  const renderTableHeaderRow = (allowEdit: boolean, stickyHeader = false) => (
     <div
       data-table-header="true"
       style={
-        allowEdit
+        stickyHeader
           ? { top: 'var(--sticky-chrome-height, 0px)' }
           : undefined
       }
       className={`flex items-stretch border border-slate-400 bg-slate-200 text-slate-900 font-bold ${
-        allowEdit
+        stickyHeader
           ? 'sticky z-[25] border-b-2 border-b-slate-500/80 shadow-[0_2px_6px_-1px_rgba(15,23,42,0.16)] print:static print:border-b print:border-b-slate-400 print:shadow-none'
           : ''
       }`}
@@ -1228,7 +1228,7 @@ export function TimelineBoard({
             : 'calc(12px * var(--board-project-font-scale, 1))',
         }}
         className={`group/lefthead shrink-0 border-r border-slate-400 flex items-center justify-center text-center ${
-          allowEdit && isWideScrollMode
+          stickyHeader && isWideScrollMode
             ? 'sticky left-0 z-[30] bg-slate-200 shadow-[2px_0_5px_-2px_rgba(15,23,42,0.18)] print:static print:shadow-none'
             : 'relative'
         } ${compact ? 'px-1 py-1' : 'px-2 py-2'}`}
@@ -1866,7 +1866,7 @@ export function TimelineBoard({
               />
 
               {/* 13-Column Table Header Row */}
-              {renderTableHeaderRow(!isLocked)}
+              {renderTableHeaderRow(!isLocked, true)}
 
               {/* Project Swimlanes with inline Page Break Control Bars */}
               {filteredProjects.length === 0 ? (
