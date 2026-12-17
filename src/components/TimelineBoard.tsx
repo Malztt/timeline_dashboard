@@ -389,6 +389,8 @@ export function TimelineBoard({
   const fontScaleFactor = fontScalePct / 100;
   const projectFontScalePct = normalizeBoardFontScale(board.projectFontScale);
   const projectFontScaleFactor = projectFontScalePct / 100;
+  const headerFontScalePct = normalizeBoardFontScale(board.headerFontScale);
+  const headerFontScaleFactor = headerFontScalePct / 100;
   const persistedLeftColWidth = normalizeLeftColWidth(board.leftColWidth);
   const effectiveLeftColWidth = draftLeftColWidth ?? persistedLeftColWidth;
   const normalizedZoom = clampBoardZoom(zoomPercent);
@@ -401,7 +403,7 @@ export function TimelineBoard({
       : normalizedZoom < 100
         ? `${normalizedZoom}%`
         : undefined;
-  const fontKey = `${fontOption.id}:${fontScalePct}:${projectFontScalePct}:${effectiveLeftColWidth}:${normalizedZoom}`;
+  const fontKey = `${fontOption.id}:${fontScalePct}:${projectFontScalePct}:${headerFontScalePct}:${effectiveLeftColWidth}:${normalizedZoom}`;
   const boardFontStyle = useMemo(
     () =>
       ({
@@ -412,11 +414,15 @@ export function TimelineBoard({
         '--board-project-font-scale': compact
           ? String(projectFontScaleFactor)
           : `calc(${projectFontScaleFactor} * var(--screen-fit-boost, 1) * ${zoomFactor})`,
+        '--board-header-font-scale': compact
+          ? String(headerFontScaleFactor)
+          : `calc(${headerFontScaleFactor} * var(--screen-fit-boost, 1) * ${zoomFactor})`,
       }) as React.CSSProperties,
     [
       fontOption.cssFamily,
       fontScaleFactor,
       projectFontScaleFactor,
+      headerFontScaleFactor,
       compact,
       zoomFactor,
     ]
@@ -1224,8 +1230,8 @@ export function TimelineBoard({
         style={{
           width: `${effectiveLeftColWidth}%`,
           fontSize: compact
-            ? 'calc(10.5px * var(--board-project-font-scale, 1))'
-            : 'calc(12px * var(--board-project-font-scale, 1))',
+            ? 'calc(10.5px * var(--board-header-font-scale, 1))'
+            : 'calc(12px * var(--board-header-font-scale, 1))',
         }}
         className={`group/lefthead shrink-0 border-r border-slate-400 flex items-center justify-center text-center ${
           stickyHeader && isWideScrollMode
@@ -1350,8 +1356,8 @@ export function TimelineBoard({
               key={idx}
               style={{
                 fontSize: compact
-                  ? 'calc(10.5px * var(--board-font-scale, 1))'
-                  : 'calc(12px * var(--board-font-scale, 1))',
+                  ? 'calc(10.5px * var(--board-header-font-scale, 1))'
+                  : 'calc(12px * var(--board-header-font-scale, 1))',
               }}
               className={`border-r border-slate-400/80 last:border-r-0 flex items-center justify-center text-center ${
                 compact ? 'px-0.5 py-1' : 'px-1 py-2'

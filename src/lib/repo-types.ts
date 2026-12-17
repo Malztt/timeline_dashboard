@@ -54,6 +54,7 @@ export interface ReplaceBoardInput {
     fontFamily?: BoardFontId;
     fontScale?: number;
     projectFontScale?: number;
+    headerFontScale?: number;
     leftColWidth?: number;
   };
   projects: SeedProjectInput[];

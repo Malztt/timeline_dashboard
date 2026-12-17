@@ -207,6 +207,7 @@ export interface UpdateBoardInput {
   fontFamily?: BoardFontId;
   fontScale?: number;
   projectFontScale?: number;
+  headerFontScale?: number;
   leftColWidth?: number;
 }
 
@@ -328,6 +329,23 @@ export function validateUpdateBoard(body: unknown): ValidationResult<UpdateBoard
       };
     }
     out.projectFontScale = Math.round(body.projectFontScale);
+  }
+
+  if (body.headerFontScale !== undefined) {
+    if (
+      !isFiniteNumberInRange(
+        body.headerFontScale,
+        MIN_BOARD_FONT_SCALE,
+        MAX_BOARD_FONT_SCALE
+      )
+    ) {
+      return {
+        ok: false,
+        error: 'Invalid headerFontScale',
+        details: `headerFontScale must be a finite number between ${MIN_BOARD_FONT_SCALE} and ${MAX_BOARD_FONT_SCALE}.`,
+      };
+    }
+    out.headerFontScale = Math.round(body.headerFontScale);
   }
 
   if (body.leftColWidth !== undefined) {

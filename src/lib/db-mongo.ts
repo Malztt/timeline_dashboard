@@ -62,6 +62,7 @@ interface BoardSettingsDoc {
   fontFamily?: BoardFontId;
   fontScale?: number;
   projectFontScale?: number;
+  headerFontScale?: number;
   leftColWidth?: number;
   lockHash?: string | null;
   updatedAt: string;
@@ -214,6 +215,7 @@ function mapBoardDoc(doc: BoardSettingsDoc): BoardSettings {
     fontFamily: normalizeBoardFontId(doc.fontFamily),
     fontScale: normalizeBoardFontScale(doc.fontScale),
     projectFontScale: normalizeBoardFontScale(doc.projectFontScale),
+    headerFontScale: normalizeBoardFontScale(doc.headerFontScale),
     leftColWidth: normalizeLeftColWidth(doc.leftColWidth),
     isLocked: Boolean(doc.lockHash),
     updatedAt: doc.updatedAt,
@@ -324,6 +326,7 @@ function buildDocsFromReplaceInput(
     fontFamily?: BoardFontId;
     fontScale?: number;
     projectFontScale?: number;
+    headerFontScale?: number;
     leftColWidth?: number;
   }
 ): {
@@ -351,6 +354,9 @@ function buildDocsFromReplaceInput(
     fontScale: normalizeBoardFontScale(data.board.fontScale ?? options.fontScale),
     projectFontScale: normalizeBoardFontScale(
       data.board.projectFontScale ?? options.projectFontScale
+    ),
+    headerFontScale: normalizeBoardFontScale(
+      data.board.headerFontScale ?? options.headerFontScale
     ),
     leftColWidth: normalizeLeftColWidth(
       data.board.leftColWidth ?? options.leftColWidth
@@ -613,6 +619,7 @@ export async function createBoard(input: CreateBoardInput): Promise<BoardSummary
       fontFamily: normalizeBoardFontId(sourceBoard.fontFamily),
       fontScale: normalizeBoardFontScale(sourceBoard.fontScale),
       projectFontScale: normalizeBoardFontScale(sourceBoard.projectFontScale),
+      headerFontScale: normalizeBoardFontScale(sourceBoard.headerFontScale),
       leftColWidth: normalizeLeftColWidth(sourceBoard.leftColWidth),
       updatedAt: now,
     };
@@ -810,6 +817,10 @@ export async function updateBoardSettings(
       patch.projectFontScale !== undefined
         ? normalizeBoardFontScale(patch.projectFontScale)
         : normalizeBoardFontScale(current.projectFontScale),
+    headerFontScale:
+      patch.headerFontScale !== undefined
+        ? normalizeBoardFontScale(patch.headerFontScale)
+        : normalizeBoardFontScale(current.headerFontScale),
     leftColWidth:
       patch.leftColWidth !== undefined
         ? normalizeLeftColWidth(patch.leftColWidth)
@@ -1319,6 +1330,7 @@ export async function replaceAllBoardData(
     fontFamily: existingBoard?.fontFamily,
     fontScale: existingBoard?.fontScale,
     projectFontScale: existingBoard?.projectFontScale,
+    headerFontScale: existingBoard?.headerFontScale,
     leftColWidth: existingBoard?.leftColWidth,
   });
 

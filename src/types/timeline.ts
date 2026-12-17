@@ -58,8 +58,9 @@ export interface BoardSettings {
   titleBox: TitleBoxConfig;
   pageBreaks: string[]; // Project IDs before which a new A3 page starts
   fontFamily: BoardFontId;
-  fontScale: number; // 75..150, default 100
-  projectFontScale: number; // 75..150, default 100 (leftmost Timeline column)
+  fontScale: number; // 75..150, default 100 (event cards & footer notes)
+  projectFontScale: number; // 75..150, default 100 (leftmost project rows)
+  headerFontScale: number; // 75..150, default 100 (table header row: Timeline + months)
   leftColWidth: number; // 10..30 (% of board width), default 15
   isLocked?: boolean;
   updatedAt: string;

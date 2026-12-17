@@ -272,6 +272,7 @@ export default function TimelineDashboardPage() {
   const pendingFontPatchRef = useRef<{
     fontScale?: number;
     projectFontScale?: number;
+    headerFontScale?: number;
   }>({});
 
   // Undo / Redo history stacks (per active board)
@@ -1099,7 +1100,11 @@ export default function TimelineDashboardPage() {
   );
 
   const scheduleDebouncedFontPatch = useCallback(
-    (patch: { fontScale?: number; projectFontScale?: number }) => {
+    (patch: {
+      fontScale?: number;
+      projectFontScale?: number;
+      headerFontScale?: number;
+    }) => {
       const targetBoardId = activeBoardIdRef.current;
       // Optimistic immediate UI update (0ms lag)
       setBoard((prev) =>
@@ -1162,6 +1167,15 @@ export default function TimelineDashboardPage() {
     (nextScale: number) => {
       scheduleDebouncedFontPatch({
         projectFontScale: normalizeBoardFontScale(nextScale),
+      });
+    },
+    [scheduleDebouncedFontPatch]
+  );
+
+  const handleChangeHeaderFontScale = useCallback(
+    (nextScale: number) => {
+      scheduleDebouncedFontPatch({
+        headerFontScale: normalizeBoardFontScale(nextScale),
       });
     },
     [scheduleDebouncedFontPatch]
@@ -1742,6 +1756,7 @@ export default function TimelineDashboardPage() {
             fontFamily: target.board.fontFamily,
             fontScale: target.board.fontScale,
             projectFontScale: target.board.projectFontScale,
+            headerFontScale: target.board.headerFontScale,
             leftColWidth: target.board.leftColWidth,
           },
           projects: target.projects.map((p, pIdx) => ({
@@ -2241,6 +2256,7 @@ export default function TimelineDashboardPage() {
           fontFamily={normalizeBoardFontId(board.fontFamily)}
           fontScale={normalizeBoardFontScale(board.fontScale)}
           projectFontScale={normalizeBoardFontScale(board.projectFontScale)}
+          headerFontScale={normalizeBoardFontScale(board.headerFontScale)}
           searchQuery={searchQuery}
           projectFilter={projectFilter}
           projects={projects}
@@ -2266,6 +2282,7 @@ export default function TimelineDashboardPage() {
           onChangeFontFamily={handleChangeFontFamily}
           onChangeFontScale={handleChangeFontScale}
           onChangeProjectFontScale={handleChangeProjectFontScale}
+          onChangeHeaderFontScale={handleChangeHeaderFontScale}
           onResetAutoPageBreaks={handleResetAutoPageBreaks}
           onClearCopiedItem={handleClearCopiedItem}
           onExportPdf={handleExportPdf}

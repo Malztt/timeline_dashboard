@@ -80,6 +80,7 @@ interface ToolbarProps {
   fontFamily: BoardFontId;
   fontScale: number;
   projectFontScale: number;
+  headerFontScale: number;
   searchQuery: string;
   projectFilter: string;
   projects: ProjectWithItems[];
@@ -105,6 +106,7 @@ interface ToolbarProps {
   onChangeFontFamily: (fontFamily: BoardFontId) => void;
   onChangeFontScale: (fontScale: number) => void;
   onChangeProjectFontScale: (projectFontScale: number) => void;
+  onChangeHeaderFontScale: (headerFontScale: number) => void;
   onResetAutoPageBreaks: () => void;
   onClearCopiedItem: () => void;
   onExportPdf: () => void;
@@ -130,6 +132,7 @@ export function Toolbar({
   fontFamily,
   fontScale,
   projectFontScale,
+  headerFontScale,
   searchQuery,
   projectFilter,
   projects,
@@ -155,6 +158,7 @@ export function Toolbar({
   onChangeFontFamily,
   onChangeFontScale,
   onChangeProjectFontScale,
+  onChangeHeaderFontScale,
   onResetAutoPageBreaks,
   onClearCopiedItem,
   onExportPdf,
@@ -176,6 +180,7 @@ export function Toolbar({
   const normalizedFontId = normalizeBoardFontId(fontFamily);
   const normalizedFontScale = normalizeBoardFontScale(fontScale);
   const normalizedProjectFontScale = normalizeBoardFontScale(projectFontScale);
+  const normalizedHeaderFontScale = normalizeBoardFontScale(headerFontScale);
   const scaleSelectOptions = FONT_SCALE_OPTIONS.includes(normalizedFontScale)
     ? FONT_SCALE_OPTIONS
     : [...FONT_SCALE_OPTIONS, normalizedFontScale].sort((a, b) => a - b);
@@ -184,6 +189,11 @@ export function Toolbar({
   )
     ? FONT_SCALE_OPTIONS
     : [...FONT_SCALE_OPTIONS, normalizedProjectFontScale].sort((a, b) => a - b);
+  const headerScaleSelectOptions = FONT_SCALE_OPTIONS.includes(
+    normalizedHeaderFontScale
+  )
+    ? FONT_SCALE_OPTIONS
+    : [...FONT_SCALE_OPTIONS, normalizedHeaderFontScale].sort((a, b) => a - b);
   const normalizedZoom = clampBoardZoom(zoomPercent);
   const zoomSelectOptions = BOARD_ZOOM_PRESETS.includes(normalizedZoom)
     ? BOARD_ZOOM_PRESETS
@@ -666,16 +676,76 @@ export function Toolbar({
                     </select>
                   </div>
 
-                  {/* Timeline Column Font Scale */}
+                  {/* Header Row Font Scale */}
                   <div className="flex items-center justify-between gap-2">
-                    <div>
-                      <div className="text-sm font-medium text-slate-700">
-                        ชื่อโครงการ
+                      <div>
+                        <div className="text-sm font-medium text-slate-700">
+                          แถวหัวตาราง
+                        </div>
+                        <div className="text-xs text-slate-400">
+                          หัวคอลัมน์ Timeline และชื่อเดือนทั้งหมด
+                        </div>
                       </div>
-                      <div className="text-xs text-slate-400">
-                        คอลัมน์ Timeline ด้านซ้าย
+                      <div className="inline-flex items-center rounded-lg border border-slate-300 bg-white overflow-hidden">
+                        <button
+                          type="button"
+                          disabled={normalizedHeaderFontScale <= MIN_BOARD_FONT_SCALE}
+                          onClick={() =>
+                            onChangeHeaderFontScale(
+                              Math.max(
+                                MIN_BOARD_FONT_SCALE,
+                                normalizedHeaderFontScale - BOARD_FONT_SCALE_STEP
+                              )
+                            )
+                          }
+                          aria-label="ลดขนาดฟอนต์แถวหัวตาราง"
+                          className="px-2.5 py-1.5 text-sm font-bold text-slate-700 hover:bg-slate-100 disabled:opacity-40 border-r border-slate-200"
+                        >
+                          A-
+                        </button>
+                        <select
+                          value={normalizedHeaderFontScale}
+                          onChange={(e) =>
+                            onChangeHeaderFontScale(Number(e.target.value))
+                          }
+                          aria-label="ขนาดฟอนต์แถวหัวตาราง"
+                          className="bg-transparent px-2 py-1.5 text-sm font-semibold text-slate-800 focus:outline-none cursor-pointer text-center"
+                        >
+                          {headerScaleSelectOptions.map((pct) => (
+                            <option key={pct} value={pct}>
+                              {pct}%
+                            </option>
+                          ))}
+                        </select>
+                        <button
+                          type="button"
+                          disabled={normalizedHeaderFontScale >= MAX_BOARD_FONT_SCALE}
+                          onClick={() =>
+                            onChangeHeaderFontScale(
+                              Math.min(
+                                MAX_BOARD_FONT_SCALE,
+                                normalizedHeaderFontScale + BOARD_FONT_SCALE_STEP
+                              )
+                            )
+                          }
+                          aria-label="เพิ่มขนาดฟอนต์แถวหัวตาราง"
+                          className="px-2.5 py-1.5 text-sm font-bold text-slate-700 hover:bg-slate-100 disabled:opacity-40 border-l border-slate-200"
+                        >
+                          A+
+                        </button>
                       </div>
                     </div>
+
+                    {/* Project Column Font Scale */}
+                    <div className="flex items-center justify-between gap-2">
+                      <div>
+                        <div className="text-sm font-medium text-slate-700">
+                          ชื่อโครงการ
+                        </div>
+                        <div className="text-xs text-slate-400">
+                          เฉพาะแถวชื่อโครงการด้านซ้าย
+                        </div>
+                      </div>
                     <div className="inline-flex items-center rounded-lg border border-slate-300 bg-white overflow-hidden">
                       <button
                         type="button"
@@ -733,7 +803,7 @@ export function Toolbar({
                         ข้อความกิจกรรม
                       </div>
                       <div className="text-xs text-slate-400">
-                        การ์ดในเดือน หัวเดือน และหมายเหตุ
+                        การ์ดกิจกรรมในเดือน และหมายเหตุ
                       </div>
                     </div>
                     <div className="inline-flex items-center rounded-lg border border-slate-300 bg-white overflow-hidden">
@@ -1181,7 +1251,87 @@ export function Toolbar({
                       </select>
                     </div>
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-medium text-slate-600">ขนาดข้อความ</span>
+                      <span className="text-xs font-medium text-slate-600">แถวหัวตาราง</span>
+                      <div className="inline-flex items-center rounded-lg border border-slate-300 bg-white overflow-hidden">
+                        <button
+                          type="button"
+                          disabled={isLocked || normalizedHeaderFontScale <= MIN_BOARD_FONT_SCALE}
+                          onClick={() =>
+                            onChangeHeaderFontScale(
+                              Math.max(
+                                MIN_BOARD_FONT_SCALE,
+                                normalizedHeaderFontScale - BOARD_FONT_SCALE_STEP
+                              )
+                            )
+                          }
+                          aria-label="ลดขนาดฟอนต์แถวหัวตาราง"
+                          className="px-2 py-1 text-xs font-bold text-slate-700 hover:bg-slate-100 disabled:opacity-40 border-r border-slate-200"
+                        >
+                          A-
+                        </button>
+                        <span className="px-2 py-1 text-xs font-semibold text-slate-800">
+                          {normalizedHeaderFontScale}%
+                        </span>
+                        <button
+                          type="button"
+                          disabled={isLocked || normalizedHeaderFontScale >= MAX_BOARD_FONT_SCALE}
+                          onClick={() =>
+                            onChangeHeaderFontScale(
+                              Math.min(
+                                MAX_BOARD_FONT_SCALE,
+                                normalizedHeaderFontScale + BOARD_FONT_SCALE_STEP
+                              )
+                            )
+                          }
+                          aria-label="เพิ่มขนาดฟอนต์แถวหัวตาราง"
+                          className="px-2 py-1 text-xs font-bold text-slate-700 hover:bg-slate-100 disabled:opacity-40 border-l border-slate-200"
+                        >
+                          A+
+                        </button>
+                      </div>
+                    </div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-medium text-slate-600">ชื่อโครงการ</span>
+                      <div className="inline-flex items-center rounded-lg border border-slate-300 bg-white overflow-hidden">
+                        <button
+                          type="button"
+                          disabled={isLocked || normalizedProjectFontScale <= MIN_BOARD_FONT_SCALE}
+                          onClick={() =>
+                            onChangeProjectFontScale(
+                              Math.max(
+                                MIN_BOARD_FONT_SCALE,
+                                normalizedProjectFontScale - BOARD_FONT_SCALE_STEP
+                              )
+                            )
+                          }
+                          aria-label="ลดขนาดฟอนต์ชื่อโครงการ"
+                          className="px-2 py-1 text-xs font-bold text-slate-700 hover:bg-slate-100 disabled:opacity-40 border-r border-slate-200"
+                        >
+                          A-
+                        </button>
+                        <span className="px-2 py-1 text-xs font-semibold text-slate-800">
+                          {normalizedProjectFontScale}%
+                        </span>
+                        <button
+                          type="button"
+                          disabled={isLocked || normalizedProjectFontScale >= MAX_BOARD_FONT_SCALE}
+                          onClick={() =>
+                            onChangeProjectFontScale(
+                              Math.min(
+                                MAX_BOARD_FONT_SCALE,
+                                normalizedProjectFontScale + BOARD_FONT_SCALE_STEP
+                              )
+                            )
+                          }
+                          aria-label="เพิ่มขนาดฟอนต์ชื่อโครงการ"
+                          className="px-2 py-1 text-xs font-bold text-slate-700 hover:bg-slate-100 disabled:opacity-40 border-l border-slate-200"
+                        >
+                          A+
+                        </button>
+                      </div>
+                    </div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-medium text-slate-600">ข้อความกิจกรรม</span>
                       <div className="inline-flex items-center rounded-lg border border-slate-300 bg-white overflow-hidden">
                         <button
                           type="button"
@@ -1194,6 +1344,7 @@ export function Toolbar({
                               )
                             )
                           }
+                          aria-label="ลดขนาดฟอนต์ข้อความกิจกรรม"
                           className="px-2 py-1 text-xs font-bold text-slate-700 hover:bg-slate-100 disabled:opacity-40 border-r border-slate-200"
                         >
                           A-
@@ -1212,6 +1363,7 @@ export function Toolbar({
                               )
                             )
                           }
+                          aria-label="เพิ่มขนาดฟอนต์ข้อความกิจกรรม"
                           className="px-2 py-1 text-xs font-bold text-slate-700 hover:bg-slate-100 disabled:opacity-40 border-l border-slate-200"
                         >
                           A+
