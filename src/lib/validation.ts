@@ -32,6 +32,15 @@ export const VALID_VERTICAL_ALIGNS: readonly VerticalAlign[] = [
 ] as const;
 
 const VALID_ALIGNS = ['left', 'center', 'right'] as const;
+const MIN_ITEM_FONT_SCALE = 60;
+const MAX_ITEM_FONT_SCALE = 200;
+
+export function isValidTextAlign(value: unknown): value is TextAlign {
+  return (
+    typeof value === 'string' &&
+    (VALID_ALIGNS as readonly string[]).includes(value)
+  );
+}
 
 const HEX_COLOR_RE = /^#[0-9A-Fa-f]{6}$/;
 
@@ -367,6 +376,8 @@ export interface CreateProjectInput {
   color: string;
   asOfDate: string;
   verticalAlign: VerticalAlign;
+  textAlign?: TextAlign;
+  fontScale?: number | null;
   sortOrder?: number;
 }
 
@@ -419,6 +430,37 @@ export function validateCreateProject(body: unknown): ValidationResult<CreatePro
     verticalAlign = body.verticalAlign;
   }
 
+  let textAlign: TextAlign = 'left';
+  if (body.textAlign !== undefined) {
+    if (!isValidTextAlign(body.textAlign)) {
+      return {
+        ok: false,
+        error: 'Invalid textAlign',
+        details: `textAlign must be one of: ${VALID_ALIGNS.join(', ')}.`,
+      };
+    }
+    textAlign = body.textAlign;
+  }
+
+  let fontScale: number | null = null;
+  if (body.fontScale !== undefined && body.fontScale !== null) {
+    if (
+      !isFiniteNumberInRange(
+        body.fontScale,
+        MIN_ITEM_FONT_SCALE,
+        MAX_ITEM_FONT_SCALE
+      )
+    ) {
+      return {
+        ok: false,
+        error: 'Invalid fontScale',
+        details: `fontScale must be null or a finite number between ${MIN_ITEM_FONT_SCALE} and ${MAX_ITEM_FONT_SCALE}.`,
+      };
+    }
+    const rounded = Math.round(body.fontScale);
+    fontScale = rounded === 100 ? null : rounded;
+  }
+
   let sortOrder: number | undefined;
   if (body.sortOrder !== undefined) {
     if (!isNonNegativeInt(body.sortOrder)) {
@@ -438,6 +480,8 @@ export function validateCreateProject(body: unknown): ValidationResult<CreatePro
       color,
       asOfDate,
       verticalAlign,
+      textAlign,
+      fontScale,
       sortOrder,
     },
   };
@@ -448,6 +492,8 @@ export interface UpdateProjectInput {
   color?: string;
   asOfDate?: string;
   verticalAlign?: VerticalAlign;
+  textAlign?: TextAlign;
+  fontScale?: number | null;
 }
 
 export function validateUpdateProject(body: unknown): ValidationResult<UpdateProjectInput> {
@@ -499,6 +545,38 @@ export function validateUpdateProject(body: unknown): ValidationResult<UpdatePro
       };
     }
     out.verticalAlign = body.verticalAlign;
+  }
+
+  if (body.textAlign !== undefined) {
+    if (!isValidTextAlign(body.textAlign)) {
+      return {
+        ok: false,
+        error: 'Invalid textAlign',
+        details: `textAlign must be one of: ${VALID_ALIGNS.join(', ')}.`,
+      };
+    }
+    out.textAlign = body.textAlign;
+  }
+
+  if (body.fontScale !== undefined) {
+    if (body.fontScale === null) {
+      out.fontScale = null;
+    } else if (
+      !isFiniteNumberInRange(
+        body.fontScale,
+        MIN_ITEM_FONT_SCALE,
+        MAX_ITEM_FONT_SCALE
+      )
+    ) {
+      return {
+        ok: false,
+        error: 'Invalid fontScale',
+        details: `fontScale must be null or a finite number between ${MIN_ITEM_FONT_SCALE} and ${MAX_ITEM_FONT_SCALE}.`,
+      };
+    } else {
+      const rounded = Math.round(body.fontScale);
+      out.fontScale = rounded === 100 ? null : rounded;
+    }
   }
 
   return { ok: true, data: out };

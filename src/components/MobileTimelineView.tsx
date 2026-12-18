@@ -14,6 +14,7 @@ import {
   type ProjectWithItems,
   type TimelineItem,
 } from '@/types/timeline';
+import { renderRichText } from '@/lib/rich-text';
 import { getCardVisualStyle, getContrastTextColor, getSwimlaneTint } from './ui-utils';
 
 interface MobileTimelineViewProps {
@@ -220,7 +221,7 @@ export function MobileTimelineView({
                     </span>
                   </div>
                   <div className="text-sm font-bold whitespace-pre-line leading-snug mt-1">
-                    {project.title}
+                    {renderRichText(project.title)}
                   </div>
                 </div>
 
@@ -322,12 +323,12 @@ export function MobileTimelineView({
                               {/* Date & Title */}
                               {item.dateLabel && (
                                 <div className="text-xs font-extrabold tracking-tight">
-                                  {item.dateLabel}
+                                  {renderRichText(item.dateLabel)}
                                 </div>
                               )}
                               {item.title && (
                                 <div className="text-[13px] whitespace-pre-line break-words leading-snug opacity-95">
-                                  {item.title}
+                                  {renderRichText(item.title)}
                                 </div>
                               )}
                             </div>

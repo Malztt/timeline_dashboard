@@ -46,6 +46,7 @@ import {
   normalizeBoardFontScale,
   normalizeLeftColWidth,
 } from '@/lib/fonts';
+import { stripRichText } from '@/lib/rich-text';
 import type {
   LocalDragBroadcastPayload,
   RemoteDragState,
@@ -195,7 +196,7 @@ function PageBreakControlBar({
 }: PageBreakControlBarProps) {
   const targetEntry = allEntries[breakIndex];
   const shortTitle =
-    targetEntry?.project.title.split('\n')[0]?.slice(0, 42) ?? 'โครงการ';
+    stripRichText(targetEntry?.project.title ?? '').split('\n')[0]?.slice(0, 42) ?? 'โครงการ';
   const canMoveUp = breakIndex > Math.max(1, prevBreakIndex + 1);
   const canMoveDown = breakIndex < Math.min(allEntries.length - 1, nextBreakIndex - 1);
 
@@ -251,7 +252,7 @@ function PageBreakControlBar({
               idx <= prevBreakIndex || idx >= nextBreakIndex;
             return (
               <option key={entry.project.id} value={entry.project.id} disabled={disabled}>
-                ก่อน: {idx + 1}. {entry.project.title.split('\n')[0]}
+                ก่อน: {idx + 1}. {stripRichText(entry.project.title).split('\n')[0]}
               </option>
             );
           })}
@@ -358,20 +359,22 @@ export function TimelineBoard({
     return projects
       .filter((p) => projectFilter === 'all' || p.id === projectFilter)
       .map((project) => {
-        const projectTitleMatches = q ? project.title.toLowerCase().includes(q) : false;
+        const projectTitleMatches = q
+          ? stripRichText(project.title).toLowerCase().includes(q)
+          : false;
         const visibleItems = project.items.filter((item) => {
           if (!q) return true;
           if (projectTitleMatches) return true;
           return (
-            item.title.toLowerCase().includes(q) ||
-            item.dateLabel.toLowerCase().includes(q)
+            stripRichText(item.title).toLowerCase().includes(q) ||
+            stripRichText(item.dateLabel).toLowerCase().includes(q)
           );
         });
         return { project, visibleItems };
       })
       .filter(({ project, visibleItems }) => {
         if (!q) return true;
-        if (project.title.toLowerCase().includes(q)) {
+        if (stripRichText(project.title).toLowerCase().includes(q)) {
           return true;
         }
         return visibleItems.length > 0;

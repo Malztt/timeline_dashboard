@@ -1,19 +1,32 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  AlignCenter,
+  AlignLeft,
+  AlignRight,
   AlignVerticalJustifyCenter,
   AlignVerticalJustifyEnd,
   AlignVerticalJustifyStart,
+  Bold,
+  Italic,
   Palette,
+  RotateCcw,
   Trash2,
+  Underline,
   X,
 } from 'lucide-react';
 import {
   PROJECT_COLOR_PRESETS,
   type ProjectWithItems,
+  type TextAlign,
   type VerticalAlign,
 } from '@/types/timeline';
+import {
+  htmlElementToRichText,
+  richTextToHtml,
+  stripRichText,
+} from '@/lib/rich-text';
 import {
   getContrastTextColor,
   isValidHexColor,
@@ -29,9 +42,16 @@ interface ProjectModalProps {
     color: string;
     asOfDate: string;
     verticalAlign: VerticalAlign;
+    textAlign: TextAlign;
+    fontScale: number | null;
   }) => Promise<void>;
   onRequestDelete?: (project: ProjectWithItems) => void;
 }
+
+const PROJECT_FONT_SCALE_OPTIONS = [60, 70, 80, 90, 100, 110, 120, 130, 140, 150, 160, 180, 200];
+const MIN_PROJECT_FONT_SCALE = 60;
+const MAX_PROJECT_FONT_SCALE = 200;
+const PROJECT_FONT_SCALE_STEP = 10;
 
 const ALIGN_OPTIONS: Array<{
   value: VerticalAlign;
@@ -54,7 +74,34 @@ export function ProjectModal({
   const [title, setTitle] = useState('');
   const [color, setColor] = useState('#329EC6');
   const [verticalAlign, setVerticalAlign] = useState<VerticalAlign>('middle');
+  const [textAlign, setTextAlign] = useState<TextAlign>('left');
+  const [fontScale, setFontScale] = useState<number>(100);
   const [error, setError] = useState<string | null>(null);
+  const titleEditorRef = useRef<HTMLDivElement | null>(null);
+  const [activeFormats, setActiveFormats] = useState({
+    bold: false,
+    italic: false,
+    underline: false,
+  });
+
+  const syncActiveFormats = useCallback(() => {
+    if (typeof document === 'undefined') return;
+    try {
+      const sel = window.getSelection();
+      const anchor = sel?.anchorNode ?? null;
+      if (!anchor || !titleEditorRef.current?.contains(anchor)) {
+        setActiveFormats({ bold: false, italic: false, underline: false });
+        return;
+      }
+      setActiveFormats({
+        bold: document.queryCommandState('bold'),
+        italic: document.queryCommandState('italic'),
+        underline: document.queryCommandState('underline'),
+      });
+    } catch {
+      // ignore queryCommandState errors
+    }
+  }, []);
 
   useEffect(() => {
     if (!open) return;
@@ -62,12 +109,31 @@ export function ProjectModal({
       setTitle(project.title);
       setColor(project.color || '#329EC6');
       setVerticalAlign(project.verticalAlign ?? 'middle');
+      setTextAlign(project.textAlign ?? 'left');
+      setFontScale(
+        typeof project.fontScale === 'number' && Number.isFinite(project.fontScale)
+          ? Math.min(MAX_PROJECT_FONT_SCALE, Math.max(MIN_PROJECT_FONT_SCALE, Math.round(project.fontScale)))
+          : 100
+      );
     } else {
       setTitle('');
       setColor(PROJECT_COLOR_PRESETS[0]);
       setVerticalAlign('middle');
+      setTextAlign('left');
+      setFontScale(100);
     }
     setError(null);
+  }, [open, project]);
+
+  useEffect(() => {
+    if (!open) return;
+    const initTitle = project ? project.title : '';
+    if (titleEditorRef.current) {
+      titleEditorRef.current.innerHTML = richTextToHtml(initTitle);
+    }
+    requestAnimationFrame(() => {
+      titleEditorRef.current?.focus();
+    });
   }, [open, project]);
 
   useEffect(() => {
@@ -75,19 +141,69 @@ export function ProjectModal({
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && !saving) onClose();
     };
+    const onSelectionChange = () => syncActiveFormats();
     window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, saving, onClose]);
+    document.addEventListener('selectionchange', onSelectionChange);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      document.removeEventListener('selectionchange', onSelectionChange);
+    };
+  }, [open, saving, onClose, syncActiveFormats]);
+
+  const syncEditorToState = useCallback(() => {
+    if (titleEditorRef.current) {
+      setTitle(htmlElementToRichText(titleEditorRef.current));
+    }
+  }, []);
+
+  const applyRichFormat = (command: 'bold' | 'italic' | 'underline') => {
+    const sel = window.getSelection();
+    const anchor = sel?.anchorNode ?? null;
+    const inEditor = Boolean(anchor && titleEditorRef.current?.contains(anchor));
+
+    if (!inEditor) {
+      const target = titleEditorRef.current;
+      if (!target) return;
+      target.focus();
+      const range = document.createRange();
+      range.selectNodeContents(target);
+      sel?.removeAllRanges();
+      sel?.addRange(range);
+    }
+
+    document.execCommand(command, false);
+    syncEditorToState();
+    syncActiveFormats();
+  };
+
+  const handlePlainPaste = (e: React.ClipboardEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    const raw = e.clipboardData.getData('text/plain');
+    document.execCommand('insertText', false, raw);
+    syncEditorToState();
+  };
 
   if (!open) return null;
 
   const normalizedColor = isValidHexColor(color) ? color.toUpperCase() : '#329EC6';
   const previewText = getContrastTextColor(normalizedColor);
+  const previewAlignClass =
+    textAlign === 'center'
+      ? 'text-center'
+      : textAlign === 'right'
+        ? 'text-right'
+        : 'text-left';
+  const fontScaleOptions = PROJECT_FONT_SCALE_OPTIONS.includes(fontScale)
+    ? PROJECT_FONT_SCALE_OPTIONS
+    : [...PROJECT_FONT_SCALE_OPTIONS, fontScale].sort((a, b) => a - b);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const trimmedTitle = title.trim();
-    if (!trimmedTitle) {
+    const latestTitle = titleEditorRef.current
+      ? htmlElementToRichText(titleEditorRef.current)
+      : title;
+    const trimmedTitle = latestTitle.trim();
+    if (!stripRichText(trimmedTitle).trim()) {
       setError('กรุณากรอกชื่อโครงการ');
       return;
     }
@@ -101,6 +217,8 @@ export function ProjectModal({
       color: color.trim().toUpperCase(),
       asOfDate: project?.asOfDate ?? '',
       verticalAlign,
+      textAlign,
+      fontScale: fontScale === 100 ? null : fontScale,
     });
   };
 
@@ -134,36 +252,177 @@ export function ProjectModal({
         </div>
 
         <form onSubmit={handleSubmit} className="p-5 space-y-4 overflow-y-auto">
-          {/* Live Preview */}
-          <div
-            className={`rounded-lg p-4 min-h-[96px] flex flex-col border border-slate-300/70 transition-colors ${
-              verticalAlign === 'top'
-                ? 'justify-start'
-                : verticalAlign === 'bottom'
-                  ? 'justify-end'
-                  : 'justify-center'
-            }`}
-            style={{ backgroundColor: normalizedColor, color: previewText }}
-          >
-            <div className="text-xs opacity-80 mb-1">ตัวอย่างแถบโครงการ</div>
-            <div className="text-sm font-bold whitespace-pre-line leading-snug">
-              {title.trim() || 'ชื่อโครงการและจำนวนรับสมัคร (รองรับหลายบรรทัด)'}
-            </div>
-          </div>
+          {/* Live WYSIWYG Preview + B/I/U Formatting Toolbar */}
+          <div className="rounded-lg bg-slate-100 p-3.5 border border-slate-200 space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs font-semibold text-slate-600">
+                ตัวอย่างแถบโครงการ{' '}
+                <span className="font-normal text-slate-400">
+                  (คลิกพิมพ์แก้ไขในแถบได้เลย)
+                </span>
+              </span>
 
-          {/* Title */}
-          <div>
-            <label className="block text-sm font-semibold text-slate-700 mb-1.5">
-              ชื่อโครงการ / รายละเอียด <span className="text-rose-600">*</span>
-            </label>
-            <textarea
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              rows={3}
-              placeholder={'เช่น การสอบคัดเลือกโครงการช้างเผือก\nประจำปีการศึกษา 2570\n(จำนวน 30 คน)'}
-              className="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20"
-              autoFocus
-            />
+              <div className="flex flex-wrap items-center gap-2">
+                {/* Inline Text Formatting: Bold, Italic, Underline */}
+                <div
+                  data-project-rich-text-toolbar="true"
+                  className="inline-flex rounded-md bg-white p-0.5 border border-slate-300"
+                >
+                  <button
+                    type="button"
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => applyRichFormat('bold')}
+                    title="ตัวหนา (Ctrl+B) · ลากคลุมข้อความแล้วกด"
+                    aria-label="ตัวหนา"
+                    className={`p-1 rounded transition-colors ${
+                      activeFormats.bold
+                        ? 'bg-sky-600 text-white'
+                        : 'text-slate-700 hover:bg-slate-100'
+                    }`}
+                  >
+                    <Bold className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => applyRichFormat('italic')}
+                    title="ตัวเอียง (Ctrl+I) · ลากคลุมข้อความแล้วกด"
+                    aria-label="ตัวเอียง"
+                    className={`p-1 rounded transition-colors ${
+                      activeFormats.italic
+                        ? 'bg-sky-600 text-white'
+                        : 'text-slate-700 hover:bg-slate-100'
+                    }`}
+                  >
+                    <Italic className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => applyRichFormat('underline')}
+                    title="ขีดเส้นใต้ (Ctrl+U) · ลากคลุมข้อความแล้วกด"
+                    aria-label="ขีดเส้นใต้"
+                    className={`p-1 rounded transition-colors ${
+                      activeFormats.underline
+                        ? 'bg-sky-600 text-white'
+                        : 'text-slate-700 hover:bg-slate-100'
+                    }`}
+                  >
+                    <Underline className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+
+                {/* Per-Project Font Scale */}
+                <div className="inline-flex items-center rounded-md border border-slate-300 bg-white overflow-hidden">
+                  <button
+                    type="button"
+                    disabled={fontScale <= MIN_PROJECT_FONT_SCALE}
+                    onClick={() =>
+                      setFontScale((prev) =>
+                        Math.max(MIN_PROJECT_FONT_SCALE, prev - PROJECT_FONT_SCALE_STEP)
+                      )
+                    }
+                    title="ลดขนาดฟอนต์โครงการนี้"
+                    className="px-2 py-1 text-xs font-bold text-slate-700 hover:bg-slate-100 disabled:opacity-40 border-r border-slate-200"
+                  >
+                    A-
+                  </button>
+                  <select
+                    value={fontScale}
+                    onChange={(e) => setFontScale(Number(e.target.value))}
+                    aria-label="ขนาดฟอนต์โครงการนี้"
+                    className="bg-transparent px-1.5 py-1 text-xs font-semibold text-slate-800 focus:outline-none cursor-pointer text-center"
+                  >
+                    {fontScaleOptions.map((pct) => (
+                      <option key={pct} value={pct}>
+                        {pct}%
+                      </option>
+                    ))}
+                  </select>
+                  <button
+                    type="button"
+                    disabled={fontScale >= MAX_PROJECT_FONT_SCALE}
+                    onClick={() =>
+                      setFontScale((prev) =>
+                        Math.min(MAX_PROJECT_FONT_SCALE, prev + PROJECT_FONT_SCALE_STEP)
+                      )
+                    }
+                    title="เพิ่มขนาดฟอนต์โครงการนี้"
+                    className="px-2 py-1 text-xs font-bold text-slate-700 hover:bg-slate-100 disabled:opacity-40 border-l border-slate-200"
+                  >
+                    A+
+                  </button>
+                </div>
+
+                {fontScale !== 100 && (
+                  <button
+                    type="button"
+                    onClick={() => setFontScale(100)}
+                    title="รีเซ็ตขนาดฟอนต์โครงการเป็น 100%"
+                    className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white hover:bg-slate-50 px-2 py-1 text-xs font-medium text-slate-600"
+                  >
+                    <RotateCcw className="w-3 h-3" />
+                    100%
+                  </button>
+                )}
+
+                {/* Horizontal Text Alignment */}
+                <div className="inline-flex rounded-md bg-white p-0.5 border border-slate-300">
+                  {(
+                    [
+                      { value: 'left', label: 'ชิดซ้าย', Icon: AlignLeft },
+                      { value: 'center', label: 'กึ่งกลาง', Icon: AlignCenter },
+                      { value: 'right', label: 'ชิดขวา', Icon: AlignRight },
+                    ] as const
+                  ).map(({ value, label, Icon }) => (
+                    <button
+                      key={value}
+                      type="button"
+                      onClick={() => setTextAlign(value)}
+                      title={`จัดข้อความ${label}`}
+                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-semibold transition-colors ${
+                        textAlign === value
+                          ? 'bg-sky-600 text-white'
+                          : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+                      }`}
+                    >
+                      <Icon className="w-3.5 h-3.5" />
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            <div
+              className={`rounded-lg p-3.5 min-h-[96px] flex flex-col border border-slate-300/70 transition-all focus-within:ring-2 focus-within:ring-sky-500/70 ${previewAlignClass} ${
+                verticalAlign === 'top'
+                  ? 'justify-start'
+                  : verticalAlign === 'bottom'
+                    ? 'justify-end'
+                    : 'justify-center'
+              }`}
+              style={{
+                backgroundColor: normalizedColor,
+                color: previewText,
+                fontSize: `${Math.round(14 * (fontScale / 100) * 10) / 10}px`,
+              }}
+            >
+              <div
+                ref={titleEditorRef}
+                contentEditable
+                suppressContentEditableWarning
+                role="textbox"
+                aria-multiline="true"
+                aria-label="ชื่อโครงการ / รายละเอียด"
+                data-placeholder="พิมพ์ชื่อโครงการและรายละเอียดที่นี่ (กด Enter ขึ้นบรรทัดใหม่ หรือลากคลุมเพื่อทำตัวหนา/เอียง/ขีดเส้นใต้)"
+                onInput={syncEditorToState}
+                onKeyUp={syncActiveFormats}
+                onMouseUp={syncActiveFormats}
+                onPaste={handlePlainPaste}
+                className={`block w-full min-h-[2.7em] font-normal outline-none whitespace-pre-wrap break-words leading-snug empty:before:content-[attr(data-placeholder)] empty:before:opacity-55 empty:before:pointer-events-none ${previewAlignClass}`}
+              />
+            </div>
           </div>
 
           {/* Color Swatches + Custom Hex */}

@@ -39,6 +39,8 @@ export interface SeedProjectInput {
   color: string;
   asOfDate: string;
   verticalAlign?: VerticalAlign;
+  textAlign?: TextAlign;
+  fontScale?: number | null;
   items: SeedItemInput[];
 }
 

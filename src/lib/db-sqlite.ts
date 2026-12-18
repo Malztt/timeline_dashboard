@@ -91,6 +91,8 @@ interface ProjectRow {
   color: string;
   as_of_date: string;
   vertical_align: string | null;
+  text_align?: string | null;
+  font_scale?: number | null;
   created_at: string;
   updated_at: string;
 }
@@ -116,7 +118,7 @@ interface TimelineItemRow {
 const DATA_DIR = path.join(process.cwd(), 'data');
 const DB_PATH = path.join(DATA_DIR, 'timeline.db');
 
-const SCHEMA_VERSION = 4;
+const SCHEMA_VERSION = 5;
 
 const globalForDb = globalThis as unknown as {
   __timelineDb?: Database.Database;
@@ -262,6 +264,8 @@ function mapProjectRow(row: ProjectRow): ProjectWithoutItems {
     color: row.color,
     asOfDate: row.as_of_date,
     verticalAlign: normalizeVerticalAlign(row.vertical_align),
+    textAlign: normalizeTextAlign(row.text_align),
+    fontScale: normalizeItemFontScale(row.font_scale),
   };
 }
 
@@ -318,6 +322,8 @@ function initSchema(db: Database.Database): void {
       color TEXT NOT NULL,
       as_of_date TEXT NOT NULL DEFAULT '',
       vertical_align TEXT NOT NULL DEFAULT 'middle' CHECK (vertical_align IN ('top', 'middle', 'bottom')),
+      text_align TEXT NOT NULL DEFAULT 'left' CHECK (text_align IN ('left', 'center', 'right')),
+      font_scale INTEGER,
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL
     );
@@ -393,6 +399,14 @@ function initSchema(db: Database.Database): void {
     db.exec(
       `ALTER TABLE projects ADD COLUMN board_id TEXT NOT NULL DEFAULT 'default'`
     );
+  }
+  if (!projectColumns.some((col) => col.name === 'text_align')) {
+    db.exec(
+      `ALTER TABLE projects ADD COLUMN text_align TEXT NOT NULL DEFAULT 'left'`
+    );
+  }
+  if (!projectColumns.some((col) => col.name === 'font_scale')) {
+    db.exec(`ALTER TABLE projects ADD COLUMN font_scale INTEGER`);
   }
 
   db.exec(
@@ -588,8 +602,8 @@ function insertFullBoardInTx(
   );
 
   const insertProject = db.prepare(
-    `INSERT INTO projects (id, board_id, sort_order, title, color, as_of_date, vertical_align, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    `INSERT INTO projects (id, board_id, sort_order, title, color, as_of_date, vertical_align, text_align, font_scale, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
   );
 
   const insertItem = db.prepare(
@@ -609,6 +623,8 @@ function insertFullBoardInTx(
       proj.color,
       proj.asOfDate ?? '',
       normalizeVerticalAlign(proj.verticalAlign),
+      normalizeTextAlign(proj.textAlign),
+      normalizeItemFontScale(proj.fontScale),
       now,
       now
     );
@@ -747,8 +763,8 @@ export function createBoard(input: CreateBoardInput): BoardSummary {
       );
 
       const insertProject = db.prepare(
-        `INSERT INTO projects (id, board_id, sort_order, title, color, as_of_date, vertical_align, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        `INSERT INTO projects (id, board_id, sort_order, title, color, as_of_date, vertical_align, text_align, font_scale, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       );
       const selectItems = db.prepare(
         'SELECT * FROM timeline_items WHERE project_id = ? ORDER BY start_month ASC, sort_order ASC, created_at ASC, id ASC'
@@ -769,6 +785,8 @@ export function createBoard(input: CreateBoardInput): BoardSummary {
           proj.color,
           proj.as_of_date,
           normalizeVerticalAlign(proj.vertical_align),
+          normalizeTextAlign(proj.text_align),
+          normalizeItemFontScale(proj.font_scale),
           now,
           now
         );
@@ -1057,8 +1075,8 @@ export function createProject(
     }
 
     db.prepare(
-      `INSERT INTO projects (id, board_id, sort_order, title, color, as_of_date, vertical_align, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      `INSERT INTO projects (id, board_id, sort_order, title, color, as_of_date, vertical_align, text_align, font_scale, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     ).run(
       id,
       targetBoardId,
@@ -1067,6 +1085,8 @@ export function createProject(
       input.color,
       input.asOfDate,
       normalizeVerticalAlign(input.verticalAlign),
+      normalizeTextAlign(input.textAlign),
+      normalizeItemFontScale(input.fontScale),
       now,
       now
     );
@@ -1101,12 +1121,20 @@ export function updateProject(
     patch.verticalAlign !== undefined
       ? normalizeVerticalAlign(patch.verticalAlign)
       : normalizeVerticalAlign(existing.vertical_align);
+  const textAlign =
+    patch.textAlign !== undefined
+      ? normalizeTextAlign(patch.textAlign)
+      : normalizeTextAlign(existing.text_align);
+  const fontScale =
+    patch.fontScale !== undefined
+      ? normalizeItemFontScale(patch.fontScale)
+      : normalizeItemFontScale(existing.font_scale);
 
   db.prepare(
     `UPDATE projects
-     SET title = ?, color = ?, as_of_date = ?, vertical_align = ?, updated_at = ?
+     SET title = ?, color = ?, as_of_date = ?, vertical_align = ?, text_align = ?, font_scale = ?, updated_at = ?
      WHERE id = ?`
-  ).run(title, color, asOfDate, verticalAlign, now, id);
+  ).run(title, color, asOfDate, verticalAlign, textAlign, fontScale, now, id);
 
   const updated = db.prepare('SELECT * FROM projects WHERE id = ?').get(id) as ProjectRow;
   return mapProjectRow(updated);

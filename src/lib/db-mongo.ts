@@ -77,6 +77,8 @@ interface ProjectDoc {
   color: string;
   asOfDate: string;
   verticalAlign: VerticalAlign;
+  textAlign?: TextAlign;
+  fontScale?: number | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -296,6 +298,8 @@ function mapProjectDoc(doc: ProjectDoc): ProjectWithoutItems {
     color: doc.color,
     asOfDate: doc.asOfDate ?? '',
     verticalAlign: normalizeVerticalAlign(doc.verticalAlign),
+    textAlign: normalizeTextAlign(doc.textAlign),
+    fontScale: normalizeItemFontScale(doc.fontScale),
   };
 }
 
@@ -379,6 +383,8 @@ function buildDocsFromReplaceInput(
       color: proj.color,
       asOfDate: proj.asOfDate ?? '',
       verticalAlign: normalizeVerticalAlign(proj.verticalAlign),
+      textAlign: normalizeTextAlign(proj.textAlign),
+      fontScale: normalizeItemFontScale(proj.fontScale),
       createdAt: now,
       updatedAt: now,
     });
@@ -862,6 +868,8 @@ export async function createProject(
     color: input.color,
     asOfDate: input.asOfDate,
     verticalAlign: normalizeVerticalAlign(input.verticalAlign),
+    textAlign: normalizeTextAlign(input.textAlign),
+    fontScale: normalizeItemFontScale(input.fontScale),
     createdAt: now,
     updatedAt: now,
   };
@@ -892,6 +900,14 @@ export async function updateProject(
       patch.verticalAlign !== undefined
         ? normalizeVerticalAlign(patch.verticalAlign)
         : normalizeVerticalAlign(existing.verticalAlign),
+    textAlign:
+      patch.textAlign !== undefined
+        ? normalizeTextAlign(patch.textAlign)
+        : normalizeTextAlign(existing.textAlign),
+    fontScale:
+      patch.fontScale !== undefined
+        ? normalizeItemFontScale(patch.fontScale)
+        : normalizeItemFontScale(existing.fontScale),
     updatedAt: now,
   };
 

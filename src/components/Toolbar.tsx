@@ -39,6 +39,7 @@ import {
   normalizeBoardFontScale,
   type BoardFontId,
 } from '@/lib/fonts';
+import { stripRichText } from '@/lib/rich-text';
 import type {
   ProjectWithItems,
   TimelineItem,
@@ -503,7 +504,7 @@ export function Toolbar({
                   <option value="all">ทุกโครงการ ({projects.length})</option>
                   {projects.map((p) => (
                     <option key={p.id} value={p.id}>
-                      {p.title.split('\n')[0]}
+                      {stripRichText(p.title).split('\n')[0]}
                     </option>
                   ))}
                 </select>
@@ -1414,7 +1415,10 @@ export function Toolbar({
             <div className="flex items-center gap-2 min-w-0">
               <span className="font-bold truncate">
                 📋 คัดลอกอยู่: &ldquo;
-                {[copiedItem.dateLabel, copiedItem.title.split('\n')[0]]
+                {[
+                  stripRichText(copiedItem.dateLabel),
+                  stripRichText(copiedItem.title).split('\n')[0],
+                ]
                   .filter(Boolean)
                   .join(' ')
                   .slice(0, 60)}

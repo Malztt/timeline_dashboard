@@ -17,6 +17,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import type { TextAlign, TimelineItem } from '@/types/timeline';
+import { renderRichText } from '@/lib/rich-text';
 import { getCardVisualStyle } from './ui-utils';
 
 interface EventCardContentProps {
@@ -246,11 +247,13 @@ export function EventCardContent({
         }}
       >
         {item.dateLabel && (
-          <div className="font-bold break-words">{item.dateLabel}</div>
+          <div className="font-bold break-words">
+            {renderRichText(item.dateLabel)}
+          </div>
         )}
         {item.title && (
           <div className="whitespace-pre-line break-words font-normal">
-            {item.title}
+            {renderRichText(item.title)}
           </div>
         )}
       </div>

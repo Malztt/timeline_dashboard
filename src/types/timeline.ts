@@ -89,6 +89,8 @@ export interface ProjectWithItems {
   color: string;
   asOfDate: string;
   verticalAlign: VerticalAlign;
+  textAlign?: TextAlign;
+  fontScale?: number | null; // 60..200 (%), null/undefined = 100% (default)
   items: TimelineItem[];
 }
 

@@ -1236,6 +1236,8 @@ export default function TimelineDashboardPage() {
       color: string;
       asOfDate: string;
       verticalAlign: VerticalAlign;
+      textAlign: TextAlign;
+      fontScale: number | null;
     }) => {
       setSaving(true);
       try {
@@ -1790,6 +1792,8 @@ export default function TimelineDashboardPage() {
             color: p.color,
             asOfDate: p.asOfDate,
             verticalAlign: p.verticalAlign,
+            textAlign: p.textAlign,
+            fontScale: p.fontScale,
             items: p.items.map((item, iIdx) => ({
               startMonth: item.startMonth,
               endMonth: item.endMonth,

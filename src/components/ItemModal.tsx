@@ -1,13 +1,16 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   AlignCenter,
   AlignLeft,
   AlignRight,
+  Bold,
   CopyPlus,
+  Italic,
   RotateCcw,
   Trash2,
+  Underline,
   X,
 } from 'lucide-react';
 import {
@@ -17,6 +20,11 @@ import {
   type TextAlign,
   type TimelineItem,
 } from '@/types/timeline';
+import {
+  htmlElementToRichText,
+  richTextToHtml,
+  stripRichText,
+} from '@/lib/rich-text';
 import { getCardVisualStyle, isValidHexColor } from './ui-utils';
 
 export interface ItemFormPayload {
@@ -165,14 +173,112 @@ export function ItemModal({
     setError(null);
   }, [open, item, defaultProjectId, defaultMonth, projects, months.length]);
 
+  const dateEditorRef = useRef<HTMLDivElement | null>(null);
+  const titleEditorRef = useRef<HTMLDivElement | null>(null);
+  const [activeFormats, setActiveFormats] = useState({
+    bold: false,
+    italic: false,
+    underline: false,
+  });
+
+  const syncActiveFormats = useCallback(() => {
+    if (typeof document === 'undefined') return;
+    try {
+      const sel = window.getSelection();
+      const anchor = sel?.anchorNode ?? null;
+      const inDate = Boolean(anchor && dateEditorRef.current?.contains(anchor));
+      const inTitle = Boolean(anchor && titleEditorRef.current?.contains(anchor));
+      if (!inDate && !inTitle) {
+        setActiveFormats({ bold: false, italic: false, underline: false });
+        return;
+      }
+      setActiveFormats({
+        bold: document.queryCommandState('bold'),
+        italic: document.queryCommandState('italic'),
+        underline: document.queryCommandState('underline'),
+      });
+    } catch {
+      // ignore queryCommandState errors
+    }
+  }, []);
+
+  // Initialize WYSIWYG contentEditable innerHTML when modal opens or switches item
+  useEffect(() => {
+    if (!open) return;
+    const initDate = item ? item.dateLabel : '';
+    const initTitle = item ? item.title : '';
+    if (dateEditorRef.current) {
+      dateEditorRef.current.innerHTML = richTextToHtml(initDate);
+    }
+    if (titleEditorRef.current) {
+      titleEditorRef.current.innerHTML = richTextToHtml(initTitle);
+    }
+    // Focus date editor on open
+    requestAnimationFrame(() => {
+      dateEditorRef.current?.focus();
+    });
+  }, [open, item]);
+
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && !saving) onClose();
     };
+    const onSelectionChange = () => syncActiveFormats();
     window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, saving, onClose]);
+    document.addEventListener('selectionchange', onSelectionChange);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      document.removeEventListener('selectionchange', onSelectionChange);
+    };
+  }, [open, saving, onClose, syncActiveFormats]);
+
+  const syncEditorsToState = useCallback(() => {
+    if (dateEditorRef.current) {
+      setDateLabel(
+        htmlElementToRichText(dateEditorRef.current, {
+          singleLine: true,
+          defaultBold: true,
+        })
+      );
+    }
+    if (titleEditorRef.current) {
+      setTitle(htmlElementToRichText(titleEditorRef.current));
+    }
+  }, []);
+
+  const applyRichFormat = (command: 'bold' | 'italic' | 'underline') => {
+    const sel = window.getSelection();
+    const anchor = sel?.anchorNode ?? null;
+    const inDate = Boolean(anchor && dateEditorRef.current?.contains(anchor));
+    const inTitle = Boolean(anchor && titleEditorRef.current?.contains(anchor));
+
+    if (!inDate && !inTitle) {
+      // If neither editor is focused, focus description editor and select all text
+      const target = titleEditorRef.current;
+      if (!target) return;
+      target.focus();
+      const range = document.createRange();
+      range.selectNodeContents(target);
+      sel?.removeAllRanges();
+      sel?.addRange(range);
+    }
+
+    document.execCommand(command, false);
+    syncEditorsToState();
+    syncActiveFormats();
+  };
+
+  const handlePlainPaste = (
+    e: React.ClipboardEvent<HTMLDivElement>,
+    singleLine: boolean
+  ) => {
+    e.preventDefault();
+    const raw = e.clipboardData.getData('text/plain');
+    const clean = singleLine ? raw.replace(/\r?\n/g, ' ') : raw;
+    document.execCommand('insertText', false, clean);
+    syncEditorsToState();
+  };
 
   if (!open) return null;
 
@@ -220,7 +326,16 @@ export function ItemModal({
       setError('กรุณาเลือกโครงการ');
       return;
     }
-    if (!dateLabel.trim() && !title.trim()) {
+    const latestDate = dateEditorRef.current
+      ? htmlElementToRichText(dateEditorRef.current, {
+          singleLine: true,
+          defaultBold: true,
+        })
+      : dateLabel;
+    const latestTitle = titleEditorRef.current
+      ? htmlElementToRichText(titleEditorRef.current)
+      : title;
+    if (!stripRichText(latestDate).trim() && !stripRichText(latestTitle).trim()) {
       setError('กรุณากรอกวันที่หรือรายละเอียดกิจกรรมอย่างน้อย 1 ช่อง');
       return;
     }
@@ -241,8 +356,8 @@ export function ItemModal({
       projectId,
       startMonth,
       endMonth,
-      dateLabel: dateLabel.trim(),
-      title: title.trim(),
+      dateLabel: latestDate.trim(),
+      title: latestTitle.trim(),
       type,
       customColor: useCustomColor ? customColor.trim().toUpperCase() : null,
       borderColor:
@@ -290,10 +405,62 @@ export function ItemModal({
           <div className="rounded-lg bg-slate-100 p-3.5 border border-slate-200 space-y-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-xs font-semibold text-slate-600">
-                ตัวอย่างการ์ดกิจกรรม
+                ตัวอย่างการ์ดกิจกรรม{' '}
+                <span className="font-normal text-slate-400">
+                  (คลิกพิมพ์แก้ไขในการ์ดได้เลย)
+                </span>
               </span>
 
               <div className="flex flex-wrap items-center gap-2">
+                {/* Inline Text Formatting: Bold, Italic, Underline */}
+                <div
+                  data-rich-text-toolbar="true"
+                  className="inline-flex rounded-md bg-white p-0.5 border border-slate-300"
+                >
+                  <button
+                    type="button"
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => applyRichFormat('bold')}
+                    title="ตัวหนา (Ctrl+B) · ลากคลุมข้อความแล้วกด"
+                    aria-label="ตัวหนา"
+                    className={`p-1 rounded transition-colors ${
+                      activeFormats.bold
+                        ? 'bg-sky-600 text-white'
+                        : 'text-slate-700 hover:bg-slate-100'
+                    }`}
+                  >
+                    <Bold className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => applyRichFormat('italic')}
+                    title="ตัวเอียง (Ctrl+I) · ลากคลุมข้อความแล้วกด"
+                    aria-label="ตัวเอียง"
+                    className={`p-1 rounded transition-colors ${
+                      activeFormats.italic
+                        ? 'bg-sky-600 text-white'
+                        : 'text-slate-700 hover:bg-slate-100'
+                    }`}
+                  >
+                    <Italic className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => applyRichFormat('underline')}
+                    title="ขีดเส้นใต้ (Ctrl+U) · ลากคลุมข้อความแล้วกด"
+                    aria-label="ขีดเส้นใต้"
+                    className={`p-1 rounded transition-colors ${
+                      activeFormats.underline
+                        ? 'bg-sky-600 text-white'
+                        : 'text-slate-700 hover:bg-slate-100'
+                    }`}
+                  >
+                    <Underline className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+
                 {/* Per-Card Font Scale */}
                 <div className="inline-flex items-center rounded-md border border-slate-300 bg-white overflow-hidden">
                   <button
@@ -377,7 +544,7 @@ export function ItemModal({
             </div>
 
             <div
-              className={`rounded px-3 py-2 leading-snug shadow-xs ${previewAlignClass}`}
+              className={`rounded px-3 py-2 leading-snug shadow-xs space-y-0.5 focus-within:ring-2 focus-within:ring-sky-500/70 transition-shadow ${previewAlignClass}`}
               style={{
                 backgroundColor: previewStyle.bg,
                 borderColor: previewStyle.border,
@@ -387,12 +554,39 @@ export function ItemModal({
                 fontSize: `${Math.round(13 * (fontScale / 100) * 10) / 10}px`,
               }}
             >
-              {dateLabel.trim() && (
-                <div className="font-bold">{dateLabel.trim()}</div>
-              )}
-              <div className="whitespace-pre-line">
-                {title.trim() || (!dateLabel.trim() ? 'ตัวอย่างรายละเอียดกิจกรรม' : '')}
-              </div>
+              <div
+                ref={dateEditorRef}
+                contentEditable
+                suppressContentEditableWarning
+                role="textbox"
+                aria-label="วันที่ / ช่วงเวลา (แสดงตัวหนาด้านบน)"
+                data-placeholder="วันที่ / ช่วงเวลา (ตัวหนา) เช่น 27 ต.ค.69 – 22 พ.ย.69"
+                onInput={syncEditorsToState}
+                onKeyUp={syncActiveFormats}
+                onMouseUp={syncActiveFormats}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    titleEditorRef.current?.focus();
+                  }
+                }}
+                onPaste={(e) => handlePlainPaste(e, true)}
+                className={`block w-full min-h-[1.35em] font-bold outline-none break-words empty:before:content-[attr(data-placeholder)] empty:before:opacity-45 empty:before:pointer-events-none ${previewAlignClass}`}
+              />
+              <div
+                ref={titleEditorRef}
+                contentEditable
+                suppressContentEditableWarning
+                role="textbox"
+                aria-multiline="true"
+                aria-label="รายละเอียดกิจกรรม (รองรับหลายบรรทัด)"
+                data-placeholder="พิมพ์รายละเอียดกิจกรรมที่นี่ (ลากคลุมเพื่อทำตัวหนา/เอียง/ขีดเส้นใต้ หรือกด Enter ขึ้นบรรทัดใหม่)"
+                onInput={syncEditorsToState}
+                onKeyUp={syncActiveFormats}
+                onMouseUp={syncActiveFormats}
+                onPaste={(e) => handlePlainPaste(e, false)}
+                className={`block w-full min-h-[2.7em] outline-none whitespace-pre-wrap break-words leading-snug empty:before:content-[attr(data-placeholder)] empty:before:opacity-45 empty:before:pointer-events-none ${previewAlignClass}`}
+              />
             </div>
           </div>
 
@@ -408,7 +602,7 @@ export function ItemModal({
             >
               {projects.map((p) => (
                 <option key={p.id} value={p.id}>
-                  {p.title.split('\n')[0]}
+                  {stripRichText(p.title).split('\n')[0]}
                 </option>
               ))}
             </select>
@@ -451,35 +645,6 @@ export function ItemModal({
                 })}
               </select>
             </div>
-          </div>
-
-          {/* Date Label */}
-          <div>
-            <label className="block text-sm font-semibold text-slate-700 mb-1.5">
-              วันที่ / ช่วงเวลา (แสดงตัวหนาด้านบน)
-            </label>
-            <input
-              type="text"
-              value={dateLabel}
-              onChange={(e) => setDateLabel(e.target.value)}
-              placeholder="เช่น 27 ต.ค.69 – 22 พ.ย.69 หรือ 5 ธ.ค."
-              className="w-full rounded-lg border border-slate-300 px-3.5 py-2 text-sm text-slate-900 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20"
-              autoFocus
-            />
-          </div>
-
-          {/* Title */}
-          <div>
-            <label className="block text-sm font-semibold text-slate-700 mb-1.5">
-              รายละเอียดกิจกรรม (รองรับหลายบรรทัด)
-            </label>
-            <textarea
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              rows={3}
-              placeholder="เช่น รับสมัครทาง INTERNET"
-              className="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20"
-            />
           </div>
 
           {/* Type Selector */}

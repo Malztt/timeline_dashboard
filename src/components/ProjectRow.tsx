@@ -22,6 +22,7 @@ import type {
   TimelineItem,
   VerticalAlign,
 } from '@/types/timeline';
+import { renderRichText } from '@/lib/rich-text';
 import { SortableEventCard, SpanningEventCard } from './EventCard';
 import {
   getContrastTextColor,
@@ -389,14 +390,22 @@ export const ProjectRow = React.memo(function ProjectRow({
           title={readOnly ? undefined : 'คลิกเพื่อแก้ไขชื่อและสีโครงการ'}
           style={{
             fontSize: compact
-              ? 'calc(9.5px * var(--board-project-font-scale, 1))'
-              : 'calc(11.5px * var(--board-project-font-scale, 1))',
+              ? `calc(9.5px * var(--board-project-font-scale, 1) * ${(project.fontScale ?? 100) / 100})`
+              : `calc(11.5px * var(--board-project-font-scale, 1) * ${(project.fontScale ?? 100) / 100})`,
           }}
-          className={`whitespace-pre-line font-bold break-words ${
+          className={`whitespace-pre-line break-words ${
+            project.textAlign === 'center'
+              ? 'text-center'
+              : project.textAlign === 'right'
+                ? 'text-right'
+                : 'text-left'
+          } ${
+            project.title.includes('**') ? 'font-normal' : 'font-bold'
+          } ${
             compact ? 'leading-[1.18]' : 'leading-snug'
           } ${readOnly ? '' : 'cursor-pointer hover:underline decoration-current/40'}`}
         >
-          {project.title}
+          {renderRichText(project.title)}
         </div>
 
         {/* Hover Controls (Edit Mode only) */}

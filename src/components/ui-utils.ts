@@ -4,6 +4,7 @@ import {
   type ProjectWithItems,
   type TimelineItem,
 } from '@/types/timeline';
+import { stripRichText } from '@/lib/rich-text';
 
 export type PaperSize = 'a3' | 'a4';
 export type PrintLayoutMode = 'fit1' | 'multipage';
@@ -107,11 +108,11 @@ export function computeMonthColumnWeights(
       for (const item of visibleItems) {
         if (item.startMonth === m && item.endMonth === m) {
           cardCount += 1;
-          for (const line of item.dateLabel.split('\n')) {
+          for (const line of stripRichText(item.dateLabel).split('\n')) {
             const len = visualThaiLength(line);
             if (len > longestLine) longestLine = len;
           }
-          for (const line of item.title.split('\n')) {
+          for (const line of stripRichText(item.title).split('\n')) {
             const len = visualThaiLength(line);
             if (len > longestLine) longestLine = len;
           }
