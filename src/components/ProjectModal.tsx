@@ -129,7 +129,9 @@ export function ProjectModal({
     if (!open) return;
     const initTitle = project ? project.title : '';
     if (titleEditorRef.current) {
-      titleEditorRef.current.innerHTML = richTextToHtml(initTitle);
+      titleEditorRef.current.innerHTML = richTextToHtml(initTitle, {
+        defaultBold: true,
+      });
     }
     requestAnimationFrame(() => {
       titleEditorRef.current?.focus();
@@ -152,7 +154,9 @@ export function ProjectModal({
 
   const syncEditorToState = useCallback(() => {
     if (titleEditorRef.current) {
-      setTitle(htmlElementToRichText(titleEditorRef.current));
+      setTitle(
+        htmlElementToRichText(titleEditorRef.current, { defaultBold: true })
+      );
     }
   }, []);
 
@@ -200,7 +204,7 @@ export function ProjectModal({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const latestTitle = titleEditorRef.current
-      ? htmlElementToRichText(titleEditorRef.current)
+      ? htmlElementToRichText(titleEditorRef.current, { defaultBold: true })
       : title;
     const trimmedTitle = latestTitle.trim();
     if (!stripRichText(trimmedTitle).trim()) {

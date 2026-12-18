@@ -2,6 +2,7 @@ import React from 'react';
 
 type FormatFlags = {
   bold?: boolean;
+  unbold?: boolean;
   italic?: boolean;
   underline?: boolean;
 };
@@ -9,13 +10,14 @@ type FormatFlags = {
 interface TextSegment {
   text: string;
   bold: boolean;
+  unbold: boolean;
   italic: boolean;
   underline: boolean;
 }
 
 /**
- * Parses a single line containing inline `**bold**`, `*italic*`, and `__underline__`
- * markers (including nested combinations) into flat formatted segments.
+ * Parses a single line containing inline `**bold**`, `^^unbold^^`, `*italic*`,
+ * and `__underline__` markers (including nested combinations) into flat segments.
  */
 function parseRichLine(
   input: string,
@@ -23,6 +25,7 @@ function parseRichLine(
 ): TextSegment[] {
   const segments: TextSegment[] = [];
   const baseBold = Boolean(inherited.bold);
+  const baseUnbold = Boolean(inherited.unbold);
   const baseItalic = Boolean(inherited.italic);
   const baseUnderline = Boolean(inherited.underline);
 
@@ -32,6 +35,7 @@ function parseRichLine(
     if (
       last &&
       last.bold === baseBold &&
+      last.unbold === baseUnbold &&
       last.italic === baseItalic &&
       last.underline === baseUnderline
     ) {
@@ -40,6 +44,7 @@ function parseRichLine(
       segments.push({
         text,
         bold: baseBold,
+        unbold: baseUnbold,
         italic: baseItalic,
         underline: baseUnderline,
       });
@@ -48,15 +53,16 @@ function parseRichLine(
 
   let i = 0;
   while (i < input.length) {
-    // 1. Bold: **...**
-    if (!baseBold && input.startsWith('**', i)) {
-      const closeIdx = input.indexOf('**', i + 2);
+    // 1. Explicit Unbold (normal weight inside a default-bold container): ^^...^^
+    if (!baseUnbold && input.startsWith('^^', i)) {
+      const closeIdx = input.indexOf('^^', i + 2);
       if (closeIdx > i + 2) {
         const inner = input.slice(i + 2, closeIdx);
         if (inner.trim().length > 0 && !/^\s|\s$/.test(inner)) {
           segments.push(
             ...parseRichLine(inner, {
-              bold: true,
+              bold: false,
+              unbold: true,
               italic: baseItalic,
               underline: baseUnderline,
             })
@@ -67,7 +73,27 @@ function parseRichLine(
       }
     }
 
-    // 2. Underline: __...__
+    // 2. Bold: **...**
+    if (!baseBold && input.startsWith('**', i)) {
+      const closeIdx = input.indexOf('**', i + 2);
+      if (closeIdx > i + 2) {
+        const inner = input.slice(i + 2, closeIdx);
+        if (inner.trim().length > 0 && !/^\s|\s$/.test(inner)) {
+          segments.push(
+            ...parseRichLine(inner, {
+              bold: true,
+              unbold: false,
+              italic: baseItalic,
+              underline: baseUnderline,
+            })
+          );
+          i = closeIdx + 2;
+          continue;
+        }
+      }
+    }
+
+    // 3. Underline: __...__
     if (!baseUnderline && input.startsWith('__', i)) {
       const closeIdx = input.indexOf('__', i + 2);
       if (closeIdx > i + 2) {
@@ -76,6 +102,7 @@ function parseRichLine(
           segments.push(
             ...parseRichLine(inner, {
               bold: baseBold,
+              unbold: baseUnbold,
               italic: baseItalic,
               underline: true,
             })
@@ -86,7 +113,7 @@ function parseRichLine(
       }
     }
 
-    // 3. Italic: *...* (must not be **)
+    // 4. Italic: *...* (must not be **)
     if (!baseItalic && input[i] === '*' && input[i + 1] !== '*') {
       let closeIdx = -1;
       for (let j = i + 1; j < input.length; j++) {
@@ -101,6 +128,7 @@ function parseRichLine(
           segments.push(
             ...parseRichLine(inner, {
               bold: baseBold,
+              unbold: baseUnbold,
               italic: true,
               underline: baseUnderline,
             })
@@ -119,12 +147,12 @@ function parseRichLine(
 }
 
 /**
- * Renders lightweight rich text (`**bold**`, `*italic*`, `__underline__`, and `\n`)
+ * Renders lightweight rich text (`**bold**`, `^^unbold^^`, `*italic*`, `__underline__`, and `\n`)
  * safely as React elements with zero `dangerouslySetInnerHTML`.
  */
 export function renderRichText(text: string): React.ReactNode {
   if (!text) return null;
-  if (!text.includes('*') && !text.includes('__')) {
+  if (!text.includes('*') && !text.includes('__') && !text.includes('^^')) {
     return text;
   }
 
@@ -152,6 +180,12 @@ export function renderRichText(text: string): React.ReactNode {
                 {node}
               </strong>
             );
+          } else if (seg.unbold) {
+            node = (
+              <span key="nb" className="font-normal">
+                {node}
+              </span>
+            );
           }
           return <React.Fragment key={segIdx}>{node}</React.Fragment>;
         })}
@@ -161,12 +195,14 @@ export function renderRichText(text: string): React.ReactNode {
 }
 
 /**
- * Strips inline formatting markers (`**`, `*`, `__`) to return plain text
+ * Strips inline formatting markers (`**`, `^^`, `*`, `__`) to return plain text
  * for search, tooltips, clipboard banners, and Excel/width calculations.
  */
 export function stripRichText(text: string): string {
   if (!text) return '';
-  if (!text.includes('*') && !text.includes('__')) return text;
+  if (!text.includes('*') && !text.includes('__') && !text.includes('^^')) {
+    return text;
+  }
   return text
     .split('\n')
     .map((line) =>
@@ -187,10 +223,16 @@ function escapeHtml(text: string): string {
 
 /**
  * Converts our rich-text format safely into minimal HTML (`<b>`, `<i>`, `<u>`, `<br>`)
- * for initializing a WYSIWYG `contentEditable` box. All raw text is HTML-escaped first.
+ * for initializing a WYSIWYG `contentEditable` box (whose container should be `font-normal`
+ * so `document.execCommand('bold')` can freely toggle bold on and off).
+ * When `defaultBold` is true, plain segments without `^^` are wrapped in `<b>`.
  */
-export function richTextToHtml(text: string): string {
+export function richTextToHtml(
+  text: string,
+  options?: { defaultBold?: boolean }
+): string {
   if (!text) return '';
+  const defaultBold = Boolean(options?.defaultBold);
   return text
     .split('\n')
     .map((line) =>
@@ -199,7 +241,8 @@ export function richTextToHtml(text: string): string {
           let html = escapeHtml(seg.text);
           if (seg.underline) html = `<u>${html}</u>`;
           if (seg.italic) html = `<i>${html}</i>`;
-          if (seg.bold) html = `<b>${html}</b>`;
+          const isBold = defaultBold ? !seg.unbold : seg.bold;
+          if (isBold) html = `<b>${html}</b>`;
           return html;
         })
         .join('')
@@ -209,10 +252,12 @@ export function richTextToHtml(text: string): string {
 
 function wrapSegmentWithMarkers(
   rawText: string,
-  flags: { bold: boolean; italic: boolean; underline: boolean }
+  flags: { bold: boolean; unbold: boolean; italic: boolean; underline: boolean }
 ): string {
   if (!rawText) return '';
-  if (!flags.bold && !flags.italic && !flags.underline) return rawText;
+  if (!flags.bold && !flags.unbold && !flags.italic && !flags.underline) {
+    return rawText;
+  }
 
   // Keep leading/trailing whitespace outside formatting markers so boundaries stay clean
   const match = rawText.match(/^(\s*)([\s\S]*?)(\s*)$/);
@@ -224,12 +269,13 @@ function wrapSegmentWithMarkers(
   if (flags.underline) out = `__${out}__`;
   if (flags.italic) out = `*${out}*`;
   if (flags.bold) out = `**${out}**`;
+  else if (flags.unbold) out = `^^${out}^^`;
   return `${lead}${out}${trail}`;
 }
 
 /**
  * Serializes a `contentEditable` DOM subtree back into clean inline markers
- * (`**bold**`, `*italic*`, `__underline__`) and `\n` line breaks.
+ * (`**bold**`, `^^unbold^^`, `*italic*`, `__underline__`) and `\n` line breaks.
  */
 export function htmlElementToRichText(
   root: HTMLElement,
@@ -238,7 +284,7 @@ export function htmlElementToRichText(
   const singleLine = Boolean(options?.singleLine);
   const defaultBold = Boolean(options?.defaultBold);
 
-  const lines: TextSegment[][] = [[]];
+  const lines: Array<Array<{ text: string; bold: boolean; italic: boolean; underline: boolean }>> = [[]];
   const pushNewLine = () => {
     if (singleLine) return;
     lines.push([]);
@@ -250,7 +296,9 @@ export function htmlElementToRichText(
   ) => {
     if (!text) return;
     const normalized = text.replace(/\u00A0/g, ' ');
-    const parts = singleLine ? [normalized.replace(/\r?\n/g, ' ')] : normalized.split(/\r?\n/);
+    const parts = singleLine
+      ? [normalized.replace(/\r?\n/g, ' ')]
+      : normalized.split(/\r?\n/);
     parts.forEach((part, idx) => {
       if (idx > 0) pushNewLine();
       if (!part) return;
@@ -359,6 +407,7 @@ export function htmlElementToRichText(
         .map((seg) =>
           wrapSegmentWithMarkers(seg.text, {
             bold: defaultBold ? false : seg.bold,
+            unbold: defaultBold ? !seg.bold : false,
             italic: seg.italic,
             underline: seg.underline,
           })

@@ -208,7 +208,9 @@ export function ItemModal({
     const initDate = item ? item.dateLabel : '';
     const initTitle = item ? item.title : '';
     if (dateEditorRef.current) {
-      dateEditorRef.current.innerHTML = richTextToHtml(initDate);
+      dateEditorRef.current.innerHTML = richTextToHtml(initDate, {
+        defaultBold: true,
+      });
     }
     if (titleEditorRef.current) {
       titleEditorRef.current.innerHTML = richTextToHtml(initTitle);
@@ -571,7 +573,7 @@ export function ItemModal({
                   }
                 }}
                 onPaste={(e) => handlePlainPaste(e, true)}
-                className={`block w-full min-h-[1.35em] font-bold outline-none break-words empty:before:content-[attr(data-placeholder)] empty:before:opacity-45 empty:before:pointer-events-none ${previewAlignClass}`}
+                className={`block w-full min-h-[1.35em] font-normal outline-none break-words empty:before:content-[attr(data-placeholder)] empty:before:opacity-45 empty:before:font-bold empty:before:pointer-events-none ${previewAlignClass}`}
               />
               <div
                 ref={titleEditorRef}
